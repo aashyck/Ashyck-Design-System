@@ -97,8 +97,14 @@ export interface BrollClip {
   title: string;
   description: string;
   duration: string;
+  durationSec?: number;
   tags: Exclude<BrollTagId, 'all'>[];
   image: string;
+  posterDataUrl?: string;
+  mediaUrl?: string;
+  mediaKind?: 'video' | 'audio' | 'image';
+  mimeType?: string;
+  hasLocalBlob?: boolean;
   imageClass?: string;
   usedCount: number;
   favorite: boolean;

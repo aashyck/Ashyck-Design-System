@@ -26,7 +26,7 @@ export function FolderCollectionCard({
     <button
       type="button"
       onClick={onClick}
-      className="group relative w-full text-left bg-transparent border-0 p-0 transition-transform duration-150 ease-out active:scale-[0.985] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7C6EE] focus-visible:ring-offset-4 focus-visible:ring-offset-[#FFFFFF] dark:focus-visible:ring-offset-[#141418] sq-block"
+      className="group relative w-full text-left bg-transparent border-0 p-0 transition-transform duration-150 ease-out active:scale-[0.985] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F7C6EE] sq-block"
     >
       <div
         className={`relative w-full ${

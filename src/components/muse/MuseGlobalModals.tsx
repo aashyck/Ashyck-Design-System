@@ -269,7 +269,7 @@ export function MuseGlobalSearchModal({
                   onClick={() => handleSelect(item)}
                   className={`w-full flex items-center justify-between gap-3 sq-in-card-sm px-3 py-2 text-left cursor-pointer transition-colors ${
                     isActive
-                      ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-[#F9B4ED]/80 dark:ring-[#F7C6EE]/40'
+                      ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-inset ring-[#F9B4ED]/80 dark:ring-[#F7C6EE]/40'
                       : 'hover:bg-[#F4F4F2] dark:hover:bg-[#1E1E25]'
                   }`}
                 >

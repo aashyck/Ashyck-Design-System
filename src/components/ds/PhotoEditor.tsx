@@ -1338,7 +1338,7 @@ export function PhotoLayerManager({
               onClick={() => onSelectLayer(layer.id)}
               className={`sq-row surface-card p-2 flex items-center gap-2.5 cursor-pointer transition-colors ${
                 selected
-                  ? 'bg-[#FDF4FB] dark:bg-[#231926] ring-1 ring-[#F9B4ED] dark:ring-[#F7C6EE]/65'
+                  ? 'bg-[#FDF4FB] dark:bg-[#231926] ring-1 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]/65'
                   : 'bg-white dark:bg-[#18181F] hover:bg-[#F7F7F5] dark:hover:bg-[#1E1E27]'
               }`}
             >
@@ -1376,7 +1376,7 @@ export function PhotoLayerManager({
                       if (e.key === 'Escape') setEditingId(null);
                     }}
                     aria-label="Rename layer"
-                    className="w-full sq-mini bg-white dark:bg-[#121216] px-2 py-0.5 text-[12px] font-semibold outline-none ring-1 ring-[#F9B4ED]"
+                    className="w-full sq-mini bg-white dark:bg-[#121216] px-2 py-0.5 text-[12px] font-semibold outline-none ring-1 ring-inset ring-[#F9B4ED]"
                   />
                 ) : (
                   <div

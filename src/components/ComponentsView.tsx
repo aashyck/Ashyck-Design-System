@@ -413,7 +413,7 @@ import { ArrowUpIcon } from '@solar-icons/react/bold';
       onClick={() => setColor(hex)}
       style={{ backgroundColor: hex }}
       className={\`h-7 w-7 sq-swatch border border-black/10 dark:border-white/15 cursor-pointer \${
-        color === hex ? 'ring-2 ring-[#141416] dark:ring-[#F5F5F7] ring-offset-2 ring-offset-[#F4F4F2] dark:ring-offset-[#0D0D11]' : ''
+        color === hex ? 'ring-2 ring-inset ring-[#141416] dark:ring-[#F5F5F7]' : ''
       }\`}
     />
   ))}
@@ -526,7 +526,7 @@ import { CopyCheckIcon } from '@solar-icons/react/linear';
   onClick={() => onSelect(face.id)}
   className={\`relative aspect-[3/4] sq-media overflow-hidden transition \${
     selected
-      ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE] ring-offset-2 ring-offset-[#F4F4F2] dark:ring-offset-[#0D0D11]'
+      ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]'
       : 'opacity-85 hover:opacity-100'
   }\`}
 >
@@ -1396,7 +1396,7 @@ export function ComponentsView({
                         aria-label={s.name}
                         className={`h-8 w-8 sq-swatch border border-black/10 dark:border-white/15 cursor-pointer active:scale-90 transition-transform ${
                           swatch === s.hex
-                            ? 'ring-2 ring-[#141416] dark:ring-[#F5F5F7] ring-offset-2 ring-offset-[#F4F4F2] dark:ring-offset-[#0D0D11]'
+                            ? 'ring-2 ring-inset ring-[#141416] dark:ring-[#F5F5F7]'
                             : ''
                         }`}
                         style={{ backgroundColor: s.hex }}
@@ -1709,7 +1709,7 @@ export function ComponentsView({
                           onClick={() => setSelectedFace(face.id)}
                           className={`relative aspect-[3/4] sq-media overflow-hidden cursor-pointer transition-opacity active:scale-95 ${
                             active
-                              ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE] ring-offset-2 ring-offset-[#F4F4F2] dark:ring-offset-[#0D0D11]'
+                              ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]'
                               : 'opacity-80 hover:opacity-100'
                           }`}
                         >

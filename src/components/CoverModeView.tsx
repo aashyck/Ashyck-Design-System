@@ -126,7 +126,7 @@ export function CoverModeView({
                 type="button"
                 onClick={() => onSelectFace(face.id)}
                 className={`relative h-9 w-8 sq-chip overflow-hidden shrink-0 transition-opacity cursor-pointer ${
-                  active ? 'ring-2 ring-[#F7C6EE]' : 'opacity-70 hover:opacity-100'
+                  active ? 'ring-2 ring-inset ring-[#F7C6EE]' : 'opacity-70 hover:opacity-100'
                 }`}
                 title={`Frame at ${face.time}`}
               >
@@ -145,7 +145,7 @@ export function CoverModeView({
                 type="button"
                 onClick={() => onSelectFace(face.id)}
                 className={`group relative aspect-[3/4] w-full sq-in-block-md overflow-hidden bg-[#EBEBE8] dark:bg-[#1B1B22] cursor-pointer active:scale-[0.97] transition-transform duration-150 ${
-                  active ? 'ring-2 ring-[#F7C6EE]' : 'surface-card hover:ring-1 hover:ring-black/15 dark:hover:ring-white/20'
+                  active ? 'ring-2 ring-inset ring-[#F7C6EE]' : 'surface-card hover:ring-1 hover:ring-black/15 dark:hover:ring-white/20'
                 }`}
               >
                 <CreatorPortrait variant={face.variant} idPrefix={`face-${face.id}`} />
@@ -249,7 +249,7 @@ export function CoverModeView({
                 type="button"
                 onClick={() => handleVariantSelect(variant.id)}
                 className={`relative w-[54px] aspect-[9/14] sq-control overflow-hidden bg-[#1A1A1E] cursor-pointer transition-opacity duration-150 ${
-                  isSelected ? 'ring-2 ring-[#F7C6EE]' : 'surface-card opacity-70 hover:opacity-100'
+                  isSelected ? 'ring-2 ring-inset ring-[#F7C6EE]' : 'surface-card opacity-70 hover:opacity-100'
                 }`}
                 title={variant.name}
               >
@@ -312,7 +312,7 @@ export function CoverModeView({
           </div>
 
           <div className="grid grid-cols-3 gap-1.5 sq-card overflow-hidden">
-            <div className="relative aspect-[3/4] bg-[#1A1A1E] overflow-hidden sq-chip ring-2 ring-[#F7C6EE] ring-inset">
+            <div className="relative aspect-[3/4] bg-[#1A1A1E] overflow-hidden sq-chip ring-2 ring-inset ring-[#F7C6EE] ring-inset">
               <CreatorPortrait variant={selectedFace.variant} zoom={faceZoom} idPrefix="grid-new" />
               <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/75" />
               <div className="absolute inset-x-1 top-2 text-center font-display text-[9px] font-bold text-white leading-none truncate">
@@ -404,7 +404,7 @@ export function CoverModeView({
                       aria-label={swatch.name}
                       title={`${swatch.name} (${swatch.hex})`}
                       className={`h-8 w-8 sq-swatch cursor-pointer shrink-0 border border-black/10 dark:border-white/15 active:scale-90 transition-transform duration-150 ${
-                        selected ? 'ring-2 ring-[#121214] dark:ring-[#F5F5F7] ring-offset-2 ring-offset-white dark:ring-offset-[#18181D]' : ''
+                        selected ? 'ring-2 ring-inset ring-[#121214] dark:ring-[#F5F5F7]' : ''
                       }`}
                       style={{ backgroundColor: swatch.hex }}
                     />

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CopyIcon,
+  DocumentTextIcon,
   GalleryIcon,
   MusicNotesIcon,
   ScissorsIcon,
@@ -9,10 +10,17 @@ import {
   TextFieldIcon,
   TrashBinMinimalistic2Icon,
 } from '@solar-icons/react/linear';
-import { Badge } from '../../ds/DataDisplay';
+import { Badge, ProgressBar } from '../../ds/DataDisplay';
 import { Button } from '../../ds/Button';
 import { Select, Switch } from '../../ds/Inputs';
 import { Drawer, Modal, Sheet } from '../../ds/Overlays';
+import type { BrollClip } from '../../../data/studioData';
+import {
+  downloadProjectJson,
+  downloadSrtCaptions,
+  downloadVttCaptions,
+  exportTimelineToWebm,
+} from '../../../utils/timelineExport';
 import {
   clampPlaybackRange,
   DEFAULT_AUDIO_PROPS,
@@ -28,6 +36,7 @@ import {
   moveClipPosition,
   nextTimelineId,
   roundTime,
+  RESOURCE_LIBRARY,
   splitClipAtTime,
   TIMELINE_MAX_LENGTH,
   type PreviewQuality,
@@ -44,12 +53,12 @@ import {
 import { TimelinePreviewMonitor } from './TimelinePreviewMonitor';
 import { TimelinePropertiesPanel } from './TimelinePropertiesPanel';
 import { TimelineResourcePanel } from './TimelineResourcePanel';
-import { TimelineTopToolbar, type TimelineDemoPresetId } from './TimelineTopToolbar';
+import { TimelineScriptsPanel } from './TimelineScriptsPanel';
 import { TimelineTracksPanel } from './TimelineTracksPanel';
 
 const MAX_HISTORY = 35;
 const MIN_CENTER_PX = 300;
-const SPLITTER_PX = 10;
+const SPLITTER_PX = 6;
 
 interface TimelineHistoryState {
   past: TimelineDocumentState[];
@@ -58,17 +67,62 @@ interface TimelineHistoryState {
 }
 
 export function MuseTimelineEditor({
+  projectId,
+  initialDoc,
+  onDocChange,
+  uploadedClips = [],
+  onUploadFiles,
+  uploadBusy = false,
   onToast,
   onOpenExportTab,
+  settingsModalOpen: controlledSettingsOpen,
+  onSettingsModalOpenChange,
+  exportModalOpen: controlledExportOpen,
+  onExportModalOpenChange,
+  saveTrigger = 0,
+  onMetaChange,
 }: {
+  projectId?: string;
+  initialDoc?: TimelineDocumentState;
+  onDocChange?: (next: TimelineDocumentState) => void;
+  uploadedClips?: BrollClip[];
+  onUploadFiles?: (files: File[]) => void;
+  uploadBusy?: boolean;
   onToast: (msg: string) => void;
   onOpenExportTab?: () => void;
+  settingsModalOpen?: boolean;
+  onSettingsModalOpenChange?: (open: boolean) => void;
+  exportModalOpen?: boolean;
+  onExportModalOpenChange?: (open: boolean) => void;
+  saveTrigger?: number;
+  onMetaChange?: (meta: { name: string; saveStatus: 'saved' | 'unsaved'; lastSavedLabel: string }) => void;
 }) {
   const [history, setHistory] = useState<TimelineHistoryState>({
     past: [],
-    present: INITIAL_TIMELINE_PROJECT,
+    present: initialDoc ?? INITIAL_TIMELINE_PROJECT,
     future: [],
   });
+  const [exportingVideo, setExportingVideo] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
+  const exportAbortRef = useRef<AbortController | null>(null);
+  const importFileRef = useRef<HTMLInputElement | null>(null);
+  const lastProjectIdRef = useRef<string | undefined>(projectId);
+
+  useEffect(() => {
+    if (projectId && projectId !== lastProjectIdRef.current) {
+      lastProjectIdRef.current = projectId;
+      setIsPlaying(false);
+      setHistory({
+        past: [],
+        present: initialDoc ?? INITIAL_TIMELINE_PROJECT,
+        future: [],
+      });
+      setPlayhead(0);
+      setSelectedClipIds([]);
+      setSaveStatus('saved');
+      setLastSavedLabel('Auto-saved');
+    }
+  }, [projectId, initialDoc]);
   const doc = history.present;
   const pastCount = history.past.length;
   const futureCount = history.future.length;
@@ -85,17 +139,52 @@ export function MuseTimelineEditor({
   const [saveStatus, setSaveStatus] = useState<'saved' | 'unsaved'>('saved');
   const [lastSavedLabel, setLastSavedLabel] = useState<string>('Just now');
 
-  /* Panel visibility & resizable widths on desktop (>=1024px) */
-  const [desktopLeftOpen, setDesktopLeftOpen] = useState<boolean>(true);
-  const [desktopRightOpen, setDesktopRightOpen] = useState<boolean>(true);
-  const [leftWidthPx, setLeftWidthPx] = useState<number>(252);
-  const [rightWidthPx, setRightWidthPx] = useState<number>(268);
-  const [activeSplitter, setActiveSplitter] = useState<'left' | 'right' | null>(null);
+  /* Panel visibility & responsive sub-tab (used at 1024px-1279px so panels never crowd) */
+  const [desktopLeftOpen] = useState<boolean>(true);
+  const [desktopRightOpen] = useState<boolean>(true);
+  const [resourcesCollapsed, setResourcesCollapsed] = useState<boolean>(false);
+  const [rightWidthPx, setRightWidthPx] = useState<number>(244);
+  const [lgInspectorTab, setLgInspectorTab] = useState<'properties' | 'scripts'>('properties');
 
   /* Tablet Drawers & Mobile Sheets */
-  const [mobileSheet, setMobileSheet] = useState<'resources' | 'properties' | null>(null);
-  const [settingsModalOpen, setSettingsModalOpen] = useState<boolean>(false);
-  const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
+  const [mobileSheet, setMobileSheet] = useState<'resources' | 'properties' | 'scripts' | null>(null);
+  const [localSettingsModalOpen, setLocalSettingsModalOpen] = useState<boolean>(false);
+  const [localExportModalOpen, setLocalExportModalOpen] = useState<boolean>(false);
+
+  const settingsModalOpen = controlledSettingsOpen ?? localSettingsModalOpen;
+  const setSettingsModalOpen = onSettingsModalOpenChange ?? setLocalSettingsModalOpen;
+  const exportModalOpen = controlledExportOpen ?? localExportModalOpen;
+  const setExportModalOpen = onExportModalOpenChange ?? setLocalExportModalOpen;
+
+  const lastSaveTriggerRef = useRef(saveTrigger);
+  useEffect(() => {
+    if (saveTrigger > lastSaveTriggerRef.current) {
+      lastSaveTriggerRef.current = saveTrigger;
+      setSaveStatus('saved');
+      setLastSavedLabel('Just now');
+      onToast('Saved local timeline snapshot');
+    }
+  }, [saveTrigger, onToast]);
+
+  useEffect(() => {
+    onMetaChange?.({
+      name: doc.settings.name,
+      saveStatus,
+      lastSavedLabel,
+    });
+  }, [doc.settings.name, saveStatus, lastSavedLabel, onMetaChange]);
+
+  /* Persist every committed timeline edit automatically to parent project state */
+  const skipFirstSyncRef = useRef(true);
+  useEffect(() => {
+    if (skipFirstSyncRef.current) {
+      skipFirstSyncRef.current = false;
+      return;
+    }
+    onDocChange?.(doc);
+    setSaveStatus('saved');
+    setLastSavedLabel('Auto-saved');
+  }, [doc, onDocChange]);
 
   const upperStageRef = useRef<HTMLDivElement | null>(null);
   const splitResizeRef = useRef<{
@@ -205,20 +294,17 @@ export function MuseTimelineEditor({
     return () => window.clearInterval(id);
   }, [isPlaying, doc.settings.fps, clampedRange.rangeIn, clampedRange.rangeOut, totalDuration]);
 
-  /* Compute max allowed side panel width so center monitor always keeps >= MIN_CENTER_PX */
+  /* Compute max allowed Properties panel width so Media & Resources grid stays spacious */
   const clampPanelWidth = useCallback(
-    (side: 'left' | 'right', desired: number): number => {
-      const minW = side === 'left' ? 212 : 228;
-      const hardMax = side === 'left' ? 340 : 360;
+    (desired: number): number => {
+      const minW = 208;
+      const hardMax = 340;
       const stageW = upperStageRef.current?.clientWidth ?? 0;
       if (stageW <= 0) return Math.max(minW, Math.min(hardMax, desired));
-      const otherOpen = side === 'left' ? desktopRightOpen : desktopLeftOpen;
-      const otherW = otherOpen ? (side === 'left' ? rightWidthPx : leftWidthPx) : 0;
-      const splitters = (desktopLeftOpen ? SPLITTER_PX : 0) + (desktopRightOpen ? SPLITTER_PX : 0);
-      const dynamicMax = Math.max(minW, Math.min(hardMax, stageW - otherW - splitters - MIN_CENTER_PX));
+      const dynamicMax = Math.max(minW, Math.min(hardMax, stageW - SPLITTER_PX - MIN_CENTER_PX));
       return Math.max(minW, Math.min(dynamicMax, desired));
     },
-    [desktopLeftOpen, desktopRightOpen, leftWidthPx, rightWidthPx],
+    [],
   );
 
   /* Desktop Resizable Splitter Pointer Listeners */
@@ -227,16 +313,11 @@ export function MuseTimelineEditor({
       const s = splitResizeRef.current;
       if (!s) return;
       const dx = e.clientX - s.startX;
-      if (s.side === 'left') {
-        setLeftWidthPx(clampPanelWidth('left', s.initialWidth + dx));
-      } else {
-        setRightWidthPx(clampPanelWidth('right', s.initialWidth - dx));
-      }
+      setRightWidthPx(clampPanelWidth(s.initialWidth - dx));
     };
     const onUp = () => {
       if (!splitResizeRef.current) return;
       splitResizeRef.current = null;
-      setActiveSplitter(null);
       document.body.style.userSelect = '';
       document.body.style.cursor = '';
     };
@@ -252,25 +333,18 @@ export function MuseTimelineEditor({
     };
   }, [clampPanelWidth]);
 
-  const panelWidthsRef = useRef({ left: leftWidthPx, right: rightWidthPx });
-  panelWidthsRef.current = { left: leftWidthPx, right: rightWidthPx };
+  const rightWidthRef = useRef(rightWidthPx);
+  rightWidthRef.current = rightWidthPx;
 
-  /* Keep side panels inside container bounds on viewport resize so 1024px-1280px never squishes the monitor */
+  /* Keep Properties panel inside container bounds on viewport resize */
   useEffect(() => {
     const stage = upperStageRef.current;
     if (!stage || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width ?? 0;
-      if (w < 860 || !desktopLeftOpen || !desktopRightOpen) return;
-      const totalSplitters = SPLITTER_PX * 2;
-      const maxBoth = Math.max(440, w - totalSplitters - MIN_CENTER_PX);
-      const { left: lw, right: rw } = panelWidthsRef.current;
-      if (lw + rw <= maxBoth) return;
-      const ratio = rw / (lw + rw);
-      const nextRight = Math.max(228, Math.round(maxBoth * ratio));
-      const nextLeft = Math.max(212, maxBoth - nextRight);
-      if (nextLeft !== lw) setLeftWidthPx(nextLeft);
-      if (nextRight !== rw) setRightWidthPx(nextRight);
+      if (w < 460 || !desktopLeftOpen || !desktopRightOpen) return;
+      const maxProps = Math.max(208, Math.min(340, w - SPLITTER_PX - MIN_CENTER_PX));
+      if (rightWidthRef.current > maxProps) setRightWidthPx(maxProps);
     });
     ro.observe(stage);
     return () => ro.disconnect();
@@ -460,7 +534,7 @@ export function MuseTimelineEditor({
   }, [commitDocument, doc, onToast, playhead, selectedClipIds]);
 
   const handleApplyDemoPreset = useCallback(
-    (preset: TimelineDemoPresetId) => {
+    (preset: 'populated' | 'empty' | 'locked-track' | 'multi-select') => {
       setIsPlaying(false);
       if (preset === 'populated') {
         commitDocument(INITIAL_TIMELINE_PROJECT, 'Load Travel Film Demo');
@@ -531,161 +605,176 @@ export function MuseTimelineEditor({
     commitDocument({ ...doc, settings: { ...doc.settings, ...patch } }, 'Update timeline settings');
   };
 
-  const toggleLeftPanel = () => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      setMobileSheet((s) => (s === 'resources' ? null : 'resources'));
-    } else {
-      setDesktopLeftOpen((v) => !v);
-    }
-  };
-
-  const toggleRightPanel = () => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      setMobileSheet((s) => (s === 'properties' ? null : 'properties'));
-    } else {
-      setDesktopRightOpen((v) => !v);
-    }
-  };
+  const handleAddScriptCueToTimeline = useCallback(
+    (text: string, time: number) => {
+      let targetTrack = doc.tracks.find((t) => !t.locked && isTrackCompatibleWithClip(t.type, 'text'));
+      let nextTracks = doc.tracks;
+      if (!targetTrack) {
+        const created: TimelineTrack = {
+          id: nextTimelineId('tr-text'),
+          type: 'text',
+          name: 'Titles & Text',
+          visible: true,
+          muted: false,
+          locked: false,
+          height: 'compact',
+        };
+        nextTracks = [...doc.tracks, created];
+        targetTrack = created;
+      }
+      const newClip: TimelineClipItem = {
+        id: nextTimelineId('clip-text'),
+        trackId: targetTrack.id,
+        kind: 'text',
+        title: text.slice(0, 22),
+        start: Math.max(0, Math.min(TIMELINE_MAX_LENGTH - 3, roundTime(time))),
+        duration: 3.2,
+        accentBg: '#EDF485',
+        accentText: '#141410',
+        textProps: {
+          ...DEFAULT_TEXT_PROPS,
+          content: text,
+        },
+      };
+      commitDocument({ ...doc, tracks: nextTracks, clips: [...doc.clips, newClip] }, 'Add script cue to timeline');
+      setSelectedClipIds([newClip.id]);
+      setPlayhead(newClip.start);
+      onToast(`Added script cue to ${targetTrack.name}`);
+    },
+    [commitDocument, doc, onToast],
+  );
 
   return (
     <section
       aria-label="Muse Space Timeline Editor Demo"
-      className="sq-block surface-block p-2 sm:p-2.5 space-y-2"
+      className="flex-1 min-h-0 flex flex-col lg:flex-row gap-1.5"
     >
-      {/* A. Top Project Toolbar */}
-      <TimelineTopToolbar
-        settings={doc.settings}
-        saveStatus={saveStatus}
-        lastSavedLabel={lastSavedLabel}
-        canUndo={pastCount > 0}
-        canRedo={futureCount > 0}
-        undoCount={pastCount}
-        redoCount={futureCount}
-        leftPanelOpen={desktopLeftOpen}
-        rightPanelOpen={desktopRightOpen}
-        onRenameProject={(name) => updateSettings({ name })}
-        onUpdateSettings={updateSettings}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        onSaveSnapshot={() => {
-          setSaveStatus('saved');
-          setLastSavedLabel('Just now');
-          onToast('Saved local timeline demo snapshot');
-        }}
-        onToggleLeftPanel={toggleLeftPanel}
-        onToggleRightPanel={toggleRightPanel}
-        onOpenSettingsModal={() => setSettingsModalOpen(true)}
-        onOpenExportModal={() => setExportModalOpen(true)}
-        onApplyDemoPreset={handleApplyDemoPreset}
-      />
-
-      {/* B + C + E: Upper Editing Stage (Desktop 3-Pane Resizable | Tablet & Mobile Monitor Focus) */}
-      <div
-        ref={upperStageRef}
-        className="flex flex-col lg:flex-row items-stretch gap-2 lg:gap-0 min-h-[300px] lg:h-[calc(100dvh-390px)] lg:min-h-[380px] lg:max-h-[600px]"
-      >
-        {/* Left Resizable Media / Resources Panel (Desktop >= 1024px) */}
-        {desktopLeftOpen && (
-          <>
-            <aside
-              style={{ width: `${leftWidthPx}px` }}
-              aria-label="Media and Resource Browser"
-              className="hidden lg:flex flex-col shrink-0 sq-card surface-card bg-white dark:bg-[#141418] p-3 overflow-hidden"
-            >
-              <TimelineResourcePanel
-                activeCategory={resourceCategory}
-                onCategoryChange={setResourceCategory}
-                onInsertResource={handleInsertResource}
-              />
-            </aside>
-            <div
-              role="separator"
-              tabIndex={0}
-              aria-orientation="vertical"
-              aria-label="Resize resources panel"
-              aria-valuenow={leftWidthPx}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowLeft') setLeftWidthPx((w) => clampPanelWidth('left', w - 16));
-                if (e.key === 'ArrowRight') setLeftWidthPx((w) => clampPanelWidth('left', w + 16));
-              }}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture?.(e.pointerId);
-                splitResizeRef.current = { side: 'left', startX: e.clientX, initialWidth: leftWidthPx };
-                setActiveSplitter('left');
-                document.body.style.userSelect = 'none';
-                document.body.style.cursor = 'col-resize';
-              }}
-              className="hidden lg:flex w-2.5 shrink-0 items-center justify-center cursor-col-resize touch-none group focus:outline-none"
-            >
-              <span
-                className={`h-10 w-[3px] rounded-full transition-colors ${
-                  activeSplitter === 'left'
-                    ? 'bg-[#E16DCE]'
-                    : 'bg-[#D6D6D0] dark:bg-[#32323D] group-hover:bg-[#F9B4ED]'
-                }`}
-              />
-            </div>
-          </>
-        )}
-
-        {/* Center Video Preview Monitor */}
-        <div className="flex-1 min-w-0 sq-card surface-card bg-white dark:bg-[#141418] p-3 overflow-hidden flex flex-col">
-          <TimelinePreviewMonitor
-            doc={doc}
-            playhead={playhead}
-            totalDuration={totalDuration}
-            isPlaying={isPlaying}
-            masterMuted={masterMuted}
-            masterVolume={masterVolume}
-            onTogglePlay={() => setIsPlaying((p) => !p)}
-            onSeek={(t) => {
-              setIsPlaying(false);
-              setPlayhead(t);
-            }}
-            onStepFrame={handleStepFrame}
-            onToggleMute={() => setMasterMuted((m) => !m)}
-            onVolumeChange={(val) => {
-              setMasterVolume(val);
-              if (val > 0 && masterMuted) setMasterMuted(false);
-            }}
-            onSelectClip={(id) => setSelectedClipIds([id])}
+      {/* Left Full-Height Collapsible Media & Resources Column (smooth animated width) */}
+      {desktopLeftOpen && (
+        <aside
+          aria-label="Media and Resource Browser"
+          className={`hidden lg:flex flex-col shrink-0 sq-card surface-card bg-white dark:bg-[#111116] overflow-hidden transition-[width,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            resourcesCollapsed ? 'w-[48px] p-1.5' : 'w-[248px] xl:w-[300px] 2xl:w-[348px] p-2'
+          }`}
+        >
+          <TimelineResourcePanel
+            activeCategory={resourceCategory}
+            onCategoryChange={setResourceCategory}
+            onInsertResource={handleInsertResource}
+            collapsed={resourcesCollapsed}
+            onToggleCollapse={() => setResourcesCollapsed((c) => !c)}
+            uploadedClips={uploadedClips}
+            onUploadFiles={onUploadFiles}
+            uploadBusy={uploadBusy}
           />
-        </div>
+        </aside>
+      )}
 
-        {/* Right Resizable Contextual Properties Inspector (Desktop >= 1024px) */}
-        {desktopRightOpen && (
-          <>
-            <div
-              role="separator"
-              tabIndex={0}
-              aria-orientation="vertical"
-              aria-label="Resize properties panel"
-              aria-valuenow={rightWidthPx}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowLeft') setRightWidthPx((w) => clampPanelWidth('right', w + 16));
-                if (e.key === 'ArrowRight') setRightWidthPx((w) => clampPanelWidth('right', w - 16));
+      {/* Mobile / Tablet Pure 9:16 Video Preview Player (shown at top below 1024px) */}
+      <div className="lg:hidden h-[300px] sm:h-[380px] w-full shrink-0 sq-card surface-card bg-[#0D0D12] p-0 overflow-hidden flex items-center justify-center">
+        <TimelinePreviewMonitor
+          doc={doc}
+          playhead={playhead}
+          totalDuration={totalDuration}
+          onSelectClip={(id) => setSelectedClipIds([id])}
+        />
+      </div>
+
+      {/* Right Main Area: [Pure 9:16 Video Player | Properties | Scripts] above Timeline */}
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5">
+        {/* Top Row (Desktop): Scripts left of pure 9:16 Player, Properties on the right */}
+        <div
+          ref={upperStageRef}
+          className="hidden lg:flex flex-1 min-h-[210px] items-stretch gap-1.5 overflow-hidden"
+        >
+          {/* Wide desktop (xl >= 1280px): Scripts panel on the left side of the video player */}
+          <aside
+            aria-label="Timecoded Script Cues"
+            className="hidden xl:flex w-[256px] 2xl:w-[290px] shrink-0 flex-col sq-card surface-card bg-white dark:bg-[#111116] p-2 overflow-hidden"
+          >
+            <TimelineScriptsPanel
+              playhead={playhead}
+              fps={doc.settings.fps}
+              timecodeMode={doc.settings.timecodeMode}
+              onSeek={(t) => {
+                setIsPlaying(false);
+                setPlayhead(t);
               }}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture?.(e.pointerId);
-                splitResizeRef.current = { side: 'right', startX: e.clientX, initialWidth: rightWidthPx };
-                setActiveSplitter('right');
-                document.body.style.userSelect = 'none';
-                document.body.style.cursor = 'col-resize';
-              }}
-              className="hidden lg:flex w-2.5 shrink-0 items-center justify-center cursor-col-resize touch-none group focus:outline-none"
-            >
-              <span
-                className={`h-10 w-[3px] rounded-full transition-colors ${
-                  activeSplitter === 'right'
-                    ? 'bg-[#E16DCE]'
-                    : 'bg-[#D6D6D0] dark:bg-[#32323D] group-hover:bg-[#F9B4ED]'
+              onToast={onToast}
+            />
+          </aside>
+
+          {/* Center Pure 9:16 Video Preview Player (no top or bottom chrome) */}
+          <div className="flex-1 min-w-[180px] flex sq-card surface-card bg-[#0D0D12] p-0 overflow-hidden items-center justify-center">
+            <TimelinePreviewMonitor
+              doc={doc}
+              playhead={playhead}
+              totalDuration={totalDuration}
+              onSelectClip={(id) => setSelectedClipIds([id])}
+            />
+          </div>
+
+          {/* Compact laptop (1024-1279px): single tabbed Properties / Scripts pane so nothing squeezes */}
+          <aside
+            aria-label="Properties and Scripts"
+            className="flex xl:hidden w-[264px] shrink-0 flex-col sq-card surface-card bg-white dark:bg-[#111116] p-2 gap-2 overflow-hidden"
+          >
+            <div className="grid grid-cols-2 gap-1 sq-track bg-[#ECECE8] dark:bg-[#0D0D12] p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setLgInspectorTab('properties')}
+                className={`h-7 sq-tab text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                  lgInspectorTab === 'properties'
+                    ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
+                    : 'text-[#60605E] dark:text-[#A4A4B0] hover:text-[#141416] dark:hover:text-white'
                 }`}
-              />
+              >
+                Properties
+              </button>
+              <button
+                type="button"
+                onClick={() => setLgInspectorTab('scripts')}
+                className={`h-7 sq-tab text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                  lgInspectorTab === 'scripts'
+                    ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
+                    : 'text-[#60605E] dark:text-[#A4A4B0] hover:text-[#141416] dark:hover:text-white'
+                }`}
+              >
+                Scripts
+              </button>
             </div>
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              {lgInspectorTab === 'properties' ? (
+                <TimelinePropertiesPanel
+                  doc={doc}
+                  selectedClipIds={selectedClipIds}
+                  onSelectClips={setSelectedClipIds}
+                  onUpdateClip={handleUpdateClip}
+                  onDuplicateSelected={() => handleDuplicateSelected()}
+                  onDeleteSelected={() => handleDeleteSelected()}
+                  onAlignSelectedToPlayhead={handleAlignSelectedToPlayhead}
+                />
+              ) : (
+                <TimelineScriptsPanel
+                  playhead={playhead}
+                  fps={doc.settings.fps}
+                  timecodeMode={doc.settings.timecodeMode}
+                  onSeek={(t) => {
+                    setIsPlaying(false);
+                    setPlayhead(t);
+                  }}
+                  onToast={onToast}
+                />
+              )}
+            </div>
+          </aside>
+
+          {/* Wide desktop (xl >= 1280px): Properties inspector on the right side of the video player */}
+          {desktopRightOpen && (
             <aside
-              style={{ width: `${rightWidthPx}px` }}
+              style={{ width: `${Math.min(rightWidthPx, 256)}px` }}
               aria-label="Clip Properties Inspector"
-              className="hidden lg:flex flex-col shrink-0 sq-card surface-card bg-white dark:bg-[#141418] p-3 overflow-hidden"
+              className="hidden xl:flex flex-col shrink-0 sq-card surface-card bg-white dark:bg-[#111116] p-2 overflow-hidden"
             >
               <TimelinePropertiesPanel
                 doc={doc}
@@ -697,69 +786,108 @@ export function MuseTimelineEditor({
                 onAlignSelectedToPlayhead={handleAlignSelectedToPlayhead}
               />
             </aside>
-          </>
-        )}
-      </div>
-
-      {/* Tablet Compact Drawer Triggers (600px - 1023px) */}
-      <div className="hidden sm:flex lg:hidden items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="soft"
-            leftIcon={<GalleryIcon className="h-3.5 w-3.5" />}
-            onClick={() => setMobileSheet('resources')}
-          >
-            Media &amp; FX
-          </Button>
-          <Button
-            size="sm"
-            variant={selectedClipIds.length > 0 ? 'pink' : 'soft'}
-            leftIcon={<SliderHorizontalIcon className="h-3.5 w-3.5" />}
-            onClick={() => setMobileSheet('properties')}
-          >
-            Properties {selectedClipIds.length > 0 ? `(${selectedClipIds.length})` : ''}
-          </Button>
+          )}
         </div>
-        <Badge tone="neutral">
-          {doc.clips.length} clips · {totalDuration}s
-        </Badge>
-      </div>
 
-      {/* D. Multi-Track Timeline Workspace */}
-      <TimelineTracksPanel
-        doc={doc}
-        playhead={playhead}
-        isPlaying={isPlaying}
-        zoom={zoom}
-        tool={tool}
-        selectedClipIds={selectedClipIds}
-        onPlayheadChange={(t) => {
-          setIsPlaying(false);
-          setPlayhead(t);
-        }}
-        onZoomChange={setZoom}
-        onToolChange={setTool}
-        onSelectClips={setSelectedClipIds}
-        onToggleClipSelection={(id) =>
-          setSelectedClipIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-        }
-        onSplitAtPlayhead={handleSplitAtPlayhead}
-        onDuplicateSelected={handleDuplicateSelected}
-        onDeleteSelected={handleDeleteSelected}
-        onCommitDocument={commitDocument}
-        onCommitFromSnapshot={commitFromSnapshot}
-        onTransientDocument={updateTransient}
-        onToggleSnap={() => updateSettings({ snapEnabled: !doc.settings.snapEnabled })}
-        onToggleMagnetic={() => updateSettings({ magneticEnabled: !doc.settings.magneticEnabled })}
-        onRestoreDemo={() => handleApplyDemoPreset('populated')}
-        onToast={onToast}
-      />
+        {/* Tablet Compact Drawer Triggers (600px - 1023px) */}
+        <div className="hidden sm:flex lg:hidden items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="soft"
+              leftIcon={<GalleryIcon className="h-3.5 w-3.5" />}
+              onClick={() => setMobileSheet('resources')}
+            >
+              Media &amp; FX
+            </Button>
+            <Button
+              size="sm"
+              variant={selectedClipIds.length > 0 ? 'pink' : 'soft'}
+              leftIcon={<SliderHorizontalIcon className="h-3.5 w-3.5" />}
+              onClick={() => setMobileSheet('properties')}
+            >
+              Properties {selectedClipIds.length > 0 ? `(${selectedClipIds.length})` : ''}
+            </Button>
+            <Button
+              size="sm"
+              variant="soft"
+              leftIcon={<TextFieldIcon className="h-3.5 w-3.5" />}
+              onClick={() => setMobileSheet('scripts')}
+            >
+              Scripts
+            </Button>
+          </div>
+          <Badge tone="neutral">
+            {doc.clips.length} clips · {totalDuration}s
+          </Badge>
+        </div>
+
+        {/* D. Multi-Track Timeline Workspace (moved right beside full-height Media & Resources, includes Play+Time & Sound slider) */}
+        <div
+          className="shrink-0"
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes('application/x-muse-resource')) {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'copy';
+            }
+          }}
+          onDrop={(e) => {
+            const resourceId = e.dataTransfer.getData('application/x-muse-resource');
+            if (!resourceId) return;
+            e.preventDefault();
+            const item = RESOURCE_LIBRARY.find((r) => r.id === resourceId);
+            if (item) handleInsertResource(item);
+          }}
+        >
+          <TimelineTracksPanel
+            doc={doc}
+            playhead={playhead}
+            isPlaying={isPlaying}
+            masterMuted={masterMuted}
+            masterVolume={masterVolume}
+            zoom={zoom}
+            tool={tool}
+            selectedClipIds={selectedClipIds}
+            canUndo={pastCount > 0}
+            canRedo={futureCount > 0}
+            undoCount={pastCount}
+            redoCount={futureCount}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onTogglePlay={() => setIsPlaying((p) => !p)}
+            onToggleMute={() => setMasterMuted((m) => !m)}
+            onVolumeChange={(val) => {
+              setMasterVolume(val);
+              if (val > 0 && masterMuted) setMasterMuted(false);
+            }}
+            onPlayheadChange={(t) => {
+              setIsPlaying(false);
+              setPlayhead(t);
+            }}
+            onZoomChange={setZoom}
+            onToolChange={setTool}
+            onSelectClips={setSelectedClipIds}
+            onToggleClipSelection={(id) =>
+              setSelectedClipIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+            }
+            onSplitAtPlayhead={handleSplitAtPlayhead}
+            onDuplicateSelected={handleDuplicateSelected}
+            onDeleteSelected={handleDeleteSelected}
+            onCommitDocument={commitDocument}
+            onCommitFromSnapshot={commitFromSnapshot}
+            onTransientDocument={updateTransient}
+            onToggleSnap={() => updateSettings({ snapEnabled: !doc.settings.snapEnabled })}
+            onToggleMagnetic={() => updateSettings({ magneticEnabled: !doc.settings.magneticEnabled })}
+            onRestoreDemo={() => handleApplyDemoPreset('populated')}
+            onToast={onToast}
+          />
+        </div>
+      </div>
 
       {/* Mobile CapCut-Inspired Editing Action Bar (< 600px, >= 44px touch targets) */}
       <div
         aria-label="Mobile timeline tools"
-        className="sm:hidden sq-card surface-card bg-white dark:bg-[#141418] p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar"
+        className="sm:hidden sq-card surface-card bg-white dark:bg-[#111116] p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar"
       >
         {(
           [
@@ -808,6 +936,13 @@ export function MuseTimelineEditor({
                 setResourceCategory('effects');
                 setMobileSheet('resources');
               },
+              accent: false,
+            },
+            {
+              id: 'scripts',
+              label: 'Scripts',
+              icon: DocumentTextIcon,
+              onClick: () => setMobileSheet('scripts'),
               accent: false,
             },
             {
@@ -884,17 +1019,44 @@ export function MuseTimelineEditor({
             onAlignSelectedToPlayhead={handleAlignSelectedToPlayhead}
           />
         </Drawer>
+        <Drawer
+          open={mobileSheet === 'scripts'}
+          onClose={() => setMobileSheet(null)}
+          side="right"
+          title="Scripts"
+          description="Tap any cue to jump the playhead."
+        >
+          <TimelineScriptsPanel
+            playhead={playhead}
+            fps={doc.settings.fps}
+            timecodeMode={doc.settings.timecodeMode}
+            onSeek={(t) => {
+              setIsPlaying(false);
+              setPlayhead(t);
+              setMobileSheet(null);
+            }}
+            onToast={onToast}
+          />
+        </Drawer>
       </div>
 
       <div className="sm:hidden">
         <Sheet
           open={mobileSheet !== null}
           onClose={() => setMobileSheet(null)}
-          title={mobileSheet === 'resources' ? 'Add Media, Audio, Text & FX' : 'Clip Properties'}
+          title={
+            mobileSheet === 'resources'
+              ? 'Add Media, Audio, Text & FX'
+              : mobileSheet === 'scripts'
+                ? 'Scripts'
+                : 'Clip Properties'
+          }
           description={
             mobileSheet === 'resources'
-              ? 'Tap Add to place any item at the playhead.'
-              : 'Live preview parameters for the selected timeline clip.'
+              ? 'Tap + to place any item at the playhead.'
+              : mobileSheet === 'scripts'
+                ? 'Tap any cue to jump the playhead.'
+                : 'Live preview parameters for the selected timeline clip.'
           }
         >
           {mobileSheet === 'resources' ? (
@@ -904,6 +1066,20 @@ export function MuseTimelineEditor({
               onCategoryChange={setResourceCategory}
               onInsertResource={handleInsertResource}
             />
+          ) : mobileSheet === 'scripts' ? (
+            <div className="h-[58dvh] flex flex-col min-h-0">
+              <TimelineScriptsPanel
+                playhead={playhead}
+                fps={doc.settings.fps}
+                timecodeMode={doc.settings.timecodeMode}
+                onSeek={(t) => {
+                  setIsPlaying(false);
+                  setPlayhead(t);
+                  setMobileSheet(null);
+                }}
+                onToast={onToast}
+              />
+            </div>
           ) : (
             <div className="max-h-[60dvh] overflow-y-auto scroll-adaptive">
               <TimelinePropertiesPanel
@@ -1005,17 +1181,33 @@ export function MuseTimelineEditor({
         </div>
       </Modal>
 
-      {/* Export Demo Preview Modal */}
+      {/* Real Browser Export Modal (WebM Video, SRT/VTT Captions, JSON Project) */}
       <Modal
         open={exportModalOpen}
-        onClose={() => setExportModalOpen(false)}
+        onClose={() => {
+          if (exportingVideo) {
+            exportAbortRef.current?.abort();
+            setExportingVideo(false);
+          }
+          setExportModalOpen(false);
+        }}
         size="md"
-        title="Export Timeline (Frontend UI Demo)"
-        description="Preview sequence metrics before handing off to Muse Studio's export tab."
+        title="Export Timeline"
+        description="Render a real WebM video, download SRT/VTT captions, or back up your project JSON directly in the browser."
         footer={
           <>
-            <Button variant="ghost" size="sm" onClick={() => setExportModalOpen(false)}>
-              Close
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (exportingVideo) {
+                  exportAbortRef.current?.abort();
+                  setExportingVideo(false);
+                }
+                setExportModalOpen(false);
+              }}
+            >
+              {exportingVideo ? 'Cancel Render' : 'Close'}
             </Button>
             {onOpenExportTab && (
               <Button
@@ -1026,39 +1218,130 @@ export function MuseTimelineEditor({
                   onOpenExportTab();
                 }}
               >
-                Open Export Settings Tab
+                Export Settings
               </Button>
             )}
             <Button
               variant="pastel"
               size="sm"
+              loading={exportingVideo}
+              disabled={exportingVideo || doc.clips.length === 0}
               onClick={() => {
-                setExportModalOpen(false);
-                onToast(`Simulated export queued for "${doc.settings.name}" (UI demo only)`);
+                const controller = new AbortController();
+                exportAbortRef.current = controller;
+                setExportingVideo(true);
+                setExportProgress(0);
+                void exportTimelineToWebm(doc, {
+                  signal: controller.signal,
+                  onProgress: (pct) => setExportProgress(pct),
+                })
+                  .then((res) => {
+                    onToast(`Exported ${res.filename} (${Math.max(1, Math.round(res.sizeBytes / 1024))} KB)`);
+                    setExportingVideo(false);
+                    setExportModalOpen(false);
+                  })
+                  .catch((err) => {
+                    setExportingVideo(false);
+                    if (err instanceof Error && err.message !== 'Export cancelled') {
+                      onToast(err.message);
+                    }
+                  });
               }}
             >
-              Simulate Export Preview
+              {exportingVideo ? `Rendering ${exportProgress}%` : 'Export Video (.webm)'}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2">
             {[
               ['Project', doc.settings.name],
               ['Resolution', doc.settings.resolution],
               ['Frame Rate', `${doc.settings.fps} fps`],
               ['Active Clips', `${doc.clips.length} across ${doc.tracks.length} tracks`],
             ].map(([label, val]) => (
-              <div key={label} className="sq-card bg-[#FAF9F7] dark:bg-[#1A1A22] p-3">
-                <div className="text-[11px] text-[#60605E] dark:text-[#9898A3]">{label}</div>
-                <div className="text-[13px] font-semibold text-[#141416] dark:text-[#F5F5F7] truncate">{val}</div>
+              <div key={label} className="sq-card bg-[#FAF9F7] dark:bg-[#1A1A22] p-2.5">
+                <div className="text-[10.5px] text-[#60605E] dark:text-[#9898A3]">{label}</div>
+                <div className="text-[12.5px] font-semibold text-[#141416] dark:text-[#F5F5F7] truncate">{val}</div>
               </div>
             ))}
           </div>
-          <p className="text-[12px] text-[#60605E] dark:text-[#9898A3]">
-            This workspace is a frontend UI demonstration. No real video rendering, transcoding, or file writing is performed.
-          </p>
+
+          {exportingVideo && (
+            <div className="space-y-1.5 sq-card bg-[#FAF9F7] dark:bg-[#1A1A22] p-3">
+              <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#141416] dark:text-[#F5F5F7]">
+                <span>Rendering timeline frames to WebM...</span>
+                <span className="font-tabular">{exportProgress}%</span>
+              </div>
+              <ProgressBar value={exportProgress} tone="pink" />
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={() => {
+                const name = downloadSrtCaptions(doc);
+                onToast(`Downloaded ${name}`);
+              }}
+            >
+              Captions (.srt)
+            </Button>
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={() => {
+                const name = downloadVttCaptions(doc);
+                onToast(`Downloaded ${name}`);
+              }}
+            >
+              WebVTT (.vtt)
+            </Button>
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={() => {
+                const name = downloadProjectJson(doc);
+                onToast(`Saved backup ${name}`);
+              }}
+            >
+              Backup (.json)
+            </Button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1 text-[11.5px] text-[#60605E] dark:text-[#9898A3]">
+            <span>Restore a saved sequence from a .muse.json file.</span>
+            <input
+              ref={importFileRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                void file.text().then((raw) => {
+                  try {
+                    const parsed = JSON.parse(raw) as TimelineDocumentState;
+                    if (!Array.isArray(parsed.tracks) || !Array.isArray(parsed.clips) || !parsed.settings) {
+                      onToast('Invalid project JSON file.');
+                      return;
+                    }
+                    commitDocument(parsed, 'Import timeline JSON');
+                    onToast(`Imported "${parsed.settings.name}"`);
+                    setExportModalOpen(false);
+                  } catch {
+                    onToast('Could not parse JSON file.');
+                  }
+                });
+              }}
+            />
+            <Button size="sm" variant="ghost" onClick={() => importFileRef.current?.click()}>
+              Import JSON
+            </Button>
+          </div>
         </div>
       </Modal>
     </section>

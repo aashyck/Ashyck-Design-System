@@ -209,7 +209,7 @@ export function TaskStepTracker({ steps }: { steps: TaskStep[] }) {
                 isDone
                   ? 'bg-[#BDE7C8] text-[#122618]'
                   : isActive
-                    ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] ring-2 ring-[#F9B4ED]/40'
+                    ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] ring-2 ring-inset ring-[#F9B4ED]/40'
                     : isFailed
                       ? 'bg-[#FCE8E6] dark:bg-[#3A1E20] text-[#9A2C26] dark:text-[#F8B4AE]'
                       : 'bg-[#ECECE8] dark:bg-[#22222A] text-[#60605E] dark:text-[#9898A3]'
@@ -704,7 +704,7 @@ export function TaskRow({
     <div
       className={`w-full flex flex-wrap sm:flex-nowrap items-center gap-3 sq-in-card-sm px-3 py-2.5 transition-colors ${
         selected
-          ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
+          ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
           : 'hover:bg-[#F7F7F5] dark:hover:bg-[#1B1B22]'
       }`}
     >

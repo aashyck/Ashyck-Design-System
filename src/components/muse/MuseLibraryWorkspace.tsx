@@ -499,7 +499,7 @@ export function MuseLibraryWorkspace({
           </div>
 
           {newBoardOpen && (
-            <div className="sq-card surface-card bg-white dark:bg-[#141418] p-3.5 flex flex-wrap items-center gap-2">
+            <div className="sq-card surface-card bg-white dark:bg-[#111116] p-3.5 flex flex-wrap items-center gap-2">
               <div className="flex-1 min-w-[200px]">
                 <Input
                   value={newBoardTitle}
@@ -522,7 +522,7 @@ export function MuseLibraryWorkspace({
           )}
 
           {renameBoardOpen && activeBoard && (
-            <div className="sq-card surface-card bg-white dark:bg-[#141418] p-3.5 flex flex-wrap items-center gap-2">
+            <div className="sq-card surface-card bg-white dark:bg-[#111116] p-3.5 flex flex-wrap items-center gap-2">
               <div className="flex-1 min-w-[200px]">
                 <Input
                   value={renameBoardTitle}
@@ -1436,7 +1436,7 @@ export function MuseLibraryWorkspace({
                 onClick={() => setMoveDestination(f.id as Exclude<AssetFolderId, 'all'>)}
                 className={`w-full flex items-center justify-between sq-in-card-sm px-3 py-2.5 text-left text-[12.5px] font-semibold cursor-pointer transition ${
                   active
-                    ? 'bg-[#FDF0FA] dark:bg-[#231B24] text-[#141416] dark:text-[#F5F5F7] ring-1 ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
+                    ? 'bg-[#FDF0FA] dark:bg-[#231B24] text-[#141416] dark:text-[#F5F5F7] ring-1 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
                     : 'bg-[#F7F7F5] dark:bg-[#1B1B22] text-[#60605E] dark:text-[#A4A4B0] hover:text-[#141416] dark:hover:text-[#F5F5F7]'
                 }`}
               >

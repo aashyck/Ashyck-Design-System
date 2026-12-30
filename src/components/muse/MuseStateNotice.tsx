@@ -132,7 +132,7 @@ export function MuseStateNotice({
 
   if (kind === 'loading') {
     return (
-      <div className={`w-full sq-card surface-card bg-white dark:bg-[#141418] ${compact ? 'p-4' : 'p-6'} space-y-3`}>
+      <div className={`w-full sq-card surface-card bg-white dark:bg-[#111116] ${compact ? 'p-4' : 'p-6'} space-y-3`}>
         <div className="flex items-center gap-2">
           <Badge tone={meta.tone}>{meta.badge}</Badge>
           <span className="text-[12.5px] font-medium text-[#60605E] dark:text-[#9898A3]">
@@ -151,7 +151,7 @@ export function MuseStateNotice({
   return (
     <div
       role={kind === 'error' || kind === 'disconnected' ? 'alert' : 'status'}
-      className={`w-full sq-card surface-card bg-white dark:bg-[#141418] ${
+      className={`w-full sq-card surface-card bg-white dark:bg-[#111116] ${
         compact ? 'p-3.5' : 'p-5 sm:p-6'
       } flex flex-col sm:flex-row sm:items-center justify-between gap-3.5`}
     >

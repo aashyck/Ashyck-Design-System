@@ -126,7 +126,7 @@ export function ResourcePickerShell({
                 aria-pressed={active}
                 onClick={() => toggle(item.id)}
                 className={`relative w-full text-left sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-3 flex items-center gap-3 cursor-pointer transition min-h-[60px] ${
-                  active ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE] bg-[#FDF0FA]/70 dark:bg-[#231B24]' : 'hover:bg-[#F2F2EF] dark:hover:bg-[#1B1B22]'
+                  active ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE] bg-[#FDF0FA]/70 dark:bg-[#231B24]' : 'hover:bg-[#F2F2EF] dark:hover:bg-[#1B1B22]'
                 }`}
               >
                 {item.preview && <div className="shrink-0">{item.preview}</div>}

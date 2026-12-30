@@ -365,8 +365,8 @@ export function CreativeAssetCard({
 
   return (
     <article
-      className={`w-full sq-card surface-card bg-white dark:bg-[#141418] p-2.5 space-y-2 transition ${
-        selected ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''
+      className={`group card-lift w-full sq-card surface-card bg-white dark:bg-[#141418] p-2.5 space-y-2 ${
+        selected ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''
       }`}
     >
       <div className="relative">
@@ -502,7 +502,7 @@ export function CreativeAssetListItem({
     <div
       className={`w-full flex items-center justify-between gap-2.5 sq-in-card-sm px-2.5 py-2 min-h-[50px] transition-colors ${
         selected
-          ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
+          ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
           : 'hover:bg-[#F7F7F5] dark:hover:bg-[#1B1B22]'
       }`}
     >

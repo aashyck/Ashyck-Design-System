@@ -2,24 +2,24 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  /* Dark Studio Shell */
+  /* Dark Studio Shell — Architectural Obsidian */
   --color-shell-outer: #08080a;
-  --color-shell-canvas: #0e0e12;
-  --color-shell-panel: #141418;
-  --color-shell-inspector: #19191f;
-  --color-shell-track: #0b0b0e;
-  --color-shell-hover: #222228;
-  --color-shell-border: #26262e;
+  --color-shell-canvas: #0c0c10;
+  --color-shell-panel: #111116;
+  --color-shell-inspector: #16161c;
+  --color-shell-track: #09090c;
+  --color-shell-hover: #1d1d25;
+  --color-shell-border: #23232c;
 
-  /* Light Studio Shell — flat, crisp neutral daylight (zero muddy haze) */
-  --color-light-outer: #efefed;
-  --color-light-canvas: #f7f7f5;
+  /* Light Studio Shell — Gallery Alabaster */
+  --color-light-outer: #f2f2ef;
+  --color-light-canvas: #f7f7f4;
   --color-light-panel: #ffffff;
-  --color-light-track: #f2f2ef;
-  --color-light-hover: #e8e8e4;
-  --color-light-border: #e2e2dd;
+  --color-light-track: #ecece7;
+  --color-light-hover: #e5e5df;
+  --color-light-border: #e1e1db;
 
-  /* Soft Pastel Brand & Accents */
+  /* Signature Pastel Accents (Used with 10% restraint) */
   --color-pastel-pink: #f7c6ee;
   --color-pastel-pink-hover: #f2b0e5;
   --color-pastel-yellow: #edf485;
@@ -30,10 +30,10 @@
   --color-pastel-lavender: #dcc9f7;
 
   /* Text Tokens */
-  --color-ink-dark-primary: #f5f5f7;
-  --color-ink-dark-muted: #9898a3;
+  --color-ink-dark-primary: #f4f4f6;
+  --color-ink-dark-muted: #9393a0;
   --color-ink-light-primary: #141416;
-  --color-ink-light-muted: #60605e;
+  --color-ink-light-muted: #5f5f5c;
 
   /* Typography */
   --font-sans: "Outfit", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -43,40 +43,39 @@
 }
 
 /* --------------------------------------------------------------------------
- * Strictly Isolated Light vs Dark Mode Variables
- * Using :root:not(.dark) guarantees Light tokens can NEVER leak into Dark Mode.
+ * Strictly Isolated Light vs Dark Mode Variables — Architectural Hairline Depth
  * -------------------------------------------------------------------------- */
 :root:not(.dark) {
   color-scheme: light;
-  --bg-page: #efefed;
+  --bg-page: #f2f2ef;
   --ink-page: #141416;
-  --scroll-thumb: #d2d2cd;
-  --scroll-thumb-hover: #b6b6b0;
+  --scroll-thumb: #d2d2cc;
+  --scroll-thumb-hover: #b4b4ad;
   --surface-block-bg: #ffffff;
-  --surface-stage-bg: #f7f7f5;
+  --surface-stage-bg: #f7f7f4;
   --surface-inspector-bg: #ffffff;
-  --surface-divider-color: rgba(20, 20, 22, 0.07);
-  --surface-block-border: transparent;
-  --surface-stage-border: transparent;
-  --surface-inspector-border: transparent;
-  --surface-card-border: transparent;
-  --surface-track-border: transparent;
-  --surface-media-border: transparent;
-  --surface-block-shadow: none;
+  --surface-divider-color: rgba(20, 20, 22, 0.075);
+  --surface-block-border: rgba(20, 20, 22, 0.07);
+  --surface-stage-border: rgba(20, 20, 22, 0.06);
+  --surface-inspector-border: rgba(20, 20, 22, 0.085);
+  --surface-card-border: rgba(20, 20, 22, 0.075);
+  --surface-track-border: rgba(20, 20, 22, 0.06);
+  --surface-media-border: rgba(20, 20, 22, 0.075);
+  --surface-block-shadow: 0 1px 2px rgba(20, 20, 22, 0.03);
   --surface-stage-shadow: none;
-  --surface-inspector-shadow: none;
+  --surface-inspector-shadow: 0 8px 24px rgba(20, 20, 22, 0.06);
 }
 
 :root:not(.dark)[data-surface='outlined'] {
-  --bg-page: #f3f3f1;
+  --bg-page: #f4f4f1;
   --surface-stage-bg: #fafaf8;
-  --surface-block-border: #e2e2dd;
-  --surface-stage-border: #e2e2dd;
-  --surface-inspector-border: #d9d9d3;
-  --surface-card-border: #e5e5e0;
-  --surface-track-border: #ddddda;
-  --surface-media-border: rgba(20, 20, 22, 0.09);
-  --surface-divider-color: #e8e8e3;
+  --surface-block-border: #dcdcd6;
+  --surface-stage-border: #dcdcd6;
+  --surface-inspector-border: #d2d2cb;
+  --surface-card-border: #e0e0da;
+  --surface-track-border: #d8d8d2;
+  --surface-media-border: rgba(20, 20, 22, 0.11);
+  --surface-divider-color: #e4e4de;
   --surface-block-shadow: none;
   --surface-stage-shadow: none;
   --surface-inspector-shadow: none;
@@ -84,37 +83,37 @@
 
 :root.dark {
   color-scheme: dark;
-  --bg-page: #070709;
-  --ink-page: #f5f5f7;
-  --scroll-thumb: #2b2b34;
-  --scroll-thumb-hover: #3d3d4a;
-  --surface-block-bg: #141418;
-  --surface-stage-bg: #0e0e12;
-  --surface-inspector-bg: #18181d;
-  --surface-divider-color: rgba(255, 255, 255, 0.055);
-  --surface-block-border: transparent;
-  --surface-stage-border: transparent;
-  --surface-inspector-border: transparent;
-  --surface-card-border: transparent;
-  --surface-track-border: transparent;
-  --surface-media-border: transparent;
-  --surface-block-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
-  --surface-stage-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
-  --surface-inspector-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+  --bg-page: #08080a;
+  --ink-page: #f4f4f6;
+  --scroll-thumb: #272730;
+  --scroll-thumb-hover: #3a3a47;
+  --surface-block-bg: #111116;
+  --surface-stage-bg: #0c0c10;
+  --surface-inspector-bg: #16161c;
+  --surface-divider-color: rgba(255, 255, 255, 0.065);
+  --surface-block-border: rgba(255, 255, 255, 0.065);
+  --surface-stage-border: rgba(255, 255, 255, 0.05);
+  --surface-inspector-border: rgba(255, 255, 255, 0.085);
+  --surface-card-border: rgba(255, 255, 255, 0.075);
+  --surface-track-border: rgba(255, 255, 255, 0.06);
+  --surface-media-border: rgba(255, 255, 255, 0.08);
+  --surface-block-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --surface-stage-shadow: none;
+  --surface-inspector-shadow: 0 12px 32px rgba(0, 0, 0, 0.44);
 }
 
 :root.dark[data-surface='outlined'] {
-  --bg-page: #08080a;
-  --surface-block-bg: #121216;
-  --surface-stage-bg: #0d0d11;
-  --surface-inspector-bg: #17171c;
-  --surface-block-border: #26262e;
-  --surface-stage-border: #222229;
-  --surface-inspector-border: #2c2c36;
-  --surface-card-border: #282831;
-  --surface-track-border: #26262e;
-  --surface-media-border: #2c2c36;
-  --surface-divider-color: #23232b;
+  --bg-page: #070709;
+  --surface-block-bg: #101014;
+  --surface-stage-bg: #0b0b0f;
+  --surface-inspector-bg: #15151b;
+  --surface-block-border: #25252e;
+  --surface-stage-border: #202028;
+  --surface-inspector-border: #2d2d37;
+  --surface-card-border: #262630;
+  --surface-track-border: #24242d;
+  --surface-media-border: #2b2b36;
+  --surface-divider-color: #21212a;
   --surface-block-shadow: none;
   --surface-stage-shadow: none;
   --surface-inspector-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
@@ -376,6 +375,64 @@ body,
     background-image: none !important;
     box-shadow: none !important;
     transform: none !important;
+  }
+
+  /* ---- Clean Hairline Recessed Wells (Inputs, Search & Dropdowns) ---- */
+  .btn-recessed,
+  .input-recessed {
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease,
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  :root:not(.dark) .btn-recessed {
+    background-color: #f3f3ef;
+    color: #141416;
+    box-shadow: inset 0 0 0 1px rgba(20, 20, 22, 0.1);
+  }
+  :root:not(.dark) .btn-recessed:hover:not(:disabled) {
+    background-color: #ebebe5;
+    box-shadow: inset 0 0 0 1px rgba(20, 20, 22, 0.16);
+  }
+  :root:not(.dark) .btn-recessed:active:not(:disabled) {
+    transform: translateY(0.5px) scale(0.985);
+  }
+
+  :root.dark .btn-recessed {
+    background-color: #0b0b0f;
+    color: #f0f0f5;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  }
+  :root.dark .btn-recessed:hover:not(:disabled) {
+    background-color: #14141b;
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.17);
+  }
+  :root.dark .btn-recessed:active:not(:disabled) {
+    transform: translateY(0.5px) scale(0.985);
+  }
+
+  :root:not(.dark) .input-recessed {
+    background-color: #f5f5f2;
+    color: #141416;
+    box-shadow: inset 0 0 0 1px rgba(20, 20, 22, 0.11);
+  }
+  :root:not(.dark) .input-recessed:hover:not(:disabled) {
+    background-color: #efefeb;
+    box-shadow: inset 0 0 0 1px rgba(20, 20, 22, 0.18);
+  }
+
+  :root.dark .input-recessed {
+    background-color: #0a0a0e;
+    color: #f4f4f6;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.11);
+  }
+  :root.dark .input-recessed:hover:not(:disabled) {
+    background-color: #0f0f15;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.19);
   }
 }
 
@@ -692,3 +749,194 @@ body,
     linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%),
     linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%);
 }
+
+/* --------------------------------------------------------------------------
+ * Timeline Redesigned Play Button & Trendy Sound Capsule Slider
+ * -------------------------------------------------------------------------- */
+@keyframes tl-play-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(237, 244, 133, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(237, 244, 133, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(237, 244, 133, 0);
+  }
+}
+
+@keyframes tl-play-icon-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.65) rotate(-12deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes tl-eq-bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.tl-play-active {
+  animation: tl-play-ring 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.tl-play-icon-pop {
+  animation: tl-play-icon-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tl-eq-bar {
+  transform-origin: bottom center;
+  animation: tl-eq-bar 0.72s ease-in-out infinite;
+}
+.tl-eq-bar:nth-child(2) {
+  animation-delay: 0.16s;
+  animation-duration: 0.58s;
+}
+.tl-eq-bar:nth-child(3) {
+  animation-delay: 0.32s;
+  animation-duration: 0.68s;
+}
+
+/* --------------------------------------------------------------------------
+ * Smooth Card Interaction — Hover Zoom & Tactile Shadow Lift
+ * -------------------------------------------------------------------------- */
+@layer components {
+  .card-lift,
+  .card-lift-subtle {
+    position: relative;
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 180ms ease,
+      border-color 180ms ease;
+    will-change: transform;
+  }
+
+  .card-lift-img {
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :root:not(.dark) .card-lift:hover {
+      z-index: 2;
+      transform: translateY(-2.5px) scale(1.018);
+      box-shadow:
+        0 10px 24px -8px rgba(20, 20, 22, 0.16),
+        0 2px 6px -1px rgba(20, 20, 22, 0.08);
+    }
+
+    :root.dark .card-lift:hover {
+      z-index: 2;
+      transform: translateY(-2.5px) scale(1.018);
+      box-shadow:
+        0 12px 28px -8px rgba(0, 0, 0, 0.62),
+        0 0 0 1px rgba(247, 198, 238, 0.16);
+    }
+
+    :root:not(.dark) .card-lift-subtle:hover {
+      z-index: 2;
+      transform: translateY(-1.5px) scale(1.01);
+      box-shadow:
+        0 6px 16px -6px rgba(20, 20, 22, 0.13),
+        0 1px 4px -1px rgba(20, 20, 22, 0.06);
+    }
+
+    :root.dark .card-lift-subtle:hover {
+      z-index: 2;
+      transform: translateY(-1.5px) scale(1.01);
+      box-shadow:
+        0 8px 20px -6px rgba(0, 0, 0, 0.56),
+        0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .group:hover .card-lift-img,
+    .card-lift:hover .card-lift-img,
+    .card-lift-subtle:hover .card-lift-img {
+      transform: scale(1.06);
+    }
+  }
+
+  .card-lift:active {
+    transform: translateY(0px) scale(0.99);
+    transition-duration: 110ms;
+  }
+
+  .card-lift-subtle:active {
+    transform: translateY(0px) scale(0.994);
+    transition-duration: 110ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-lift,
+  .card-lift-subtle,
+  .card-lift-img,
+  .ds-progress-gradient,
+  .ds-play-ring-pulse {
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Animated Gradient Progress Bar (Download Queue & Transfers)
+ * -------------------------------------------------------------------------- */
+@keyframes ds-progress-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.ds-progress-gradient {
+  background: linear-gradient(90deg, #edf485 0%, #f7c6ee 40%, #b0e0f7 72%, #edf485 100%);
+  background-size: 220% 100%;
+  animation: ds-progress-shimmer 2.2s linear infinite;
+}
+
+/* --------------------------------------------------------------------------
+ * Card Play Button Hover Preview Animation
+ * -------------------------------------------------------------------------- */
+@keyframes ds-play-pulse-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+.group:hover .ds-play-ring-pulse {
+  animation: ds-play-pulse-ring 1.45s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.group:hover .ds-play-preview-btn {
+  transform: scale(1.08);
+}
+
+.ds-play-preview-btn {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+}
+
+
+

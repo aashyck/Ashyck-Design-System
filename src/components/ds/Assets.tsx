@@ -96,7 +96,7 @@ export function AssetCard({
         onClick={() => onSelect?.(asset)}
         className={`group w-full text-left sq-card surface-card bg-white dark:bg-[#141418] p-2.5 flex flex-col gap-2.5 cursor-pointer transition ${
           selected
-            ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE]'
+            ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]'
             : 'hover:bg-[#FAF9F7] dark:hover:bg-[#1B1B22]'
         }`}
       >
@@ -192,7 +192,7 @@ export function AssetList({
             onClick={() => onSelect?.(asset)}
             className={`w-full flex items-center justify-between gap-3 sq-in-card-sm px-2.5 py-2 text-left cursor-pointer transition-colors ${
               active
-                ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
+                ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
                 : 'hover:bg-[#F4F4F2] dark:hover:bg-[#1E1E25]'
             }`}
           >

@@ -3,9 +3,11 @@ import {
   ChecklistMinimalisticIcon as ChecklistLinear,
   ClapperboardPlayIcon as ClapperboardLinear,
   CommandIcon,
+  ExportIcon,
   PaletteRoundIcon as PaletteLinear,
   PlayCircleIcon as PlayCircleLinear,
   QuestionCircleIcon,
+  SettingsMinimalisticIcon,
   StarsMinimalisticIcon as StarsLinear,
   UndoLeftIcon,
   UndoRightIcon,
@@ -89,6 +91,13 @@ export function MuseShell({
   onToggleTheme,
   onOpenTasks,
   onOpenAi,
+  timelineTitle,
+  timelineSaveStatus = 'saved',
+  timelineLastSavedLabel = 'Just now',
+  onSaveTimeline,
+  onOpenTimelineSettings,
+  onOpenTimelineExport,
+  projectSwitcher,
   children,
 }: {
   primary: MusePrimarySection;
@@ -119,9 +128,17 @@ export function MuseShell({
   onToggleTheme: () => void;
   onOpenTasks: () => void;
   onOpenAi: () => void;
+  timelineTitle?: string;
+  timelineSaveStatus?: 'saved' | 'unsaved';
+  timelineLastSavedLabel?: string;
+  onSaveTimeline?: () => void;
+  onOpenTimelineSettings?: () => void;
+  onOpenTimelineExport?: () => void;
+  projectSwitcher?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const inSystem = systemView !== 'none';
+  const isTimelineView = !inSystem && primary === 'editor' && editorTab === 'timeline';
 
   const secondaryTabs = inSystem
     ? [
@@ -138,35 +155,46 @@ export function MuseShell({
     ? systemView === 'components'
       ? 'Component Library'
       : 'Design System'
-    : primary === 'media'
-      ? 'Media'
-      : primary === 'library'
-        ? 'Library'
-        : 'Editor';
+    : isTimelineView
+      ? timelineTitle || 'Travel Film — Cinematic Edit'
+      : primary === 'media'
+        ? 'Media'
+        : primary === 'library'
+          ? 'Library'
+          : 'Editor';
 
   const subtitle = inSystem
     ? 'Muse Space shared UI kit & tokens'
-    : primary === 'media'
-      ? 'Download, organize & preview source media'
-      : primary === 'library'
-        ? 'Inspiration, creative assets & brand hub'
-        : projectTitle;
+    : isTimelineView
+      ? timelineSaveStatus === 'saved'
+        ? `Saved · ${timelineLastSavedLabel}`
+        : 'Unsaved changes · Click to save'
+      : primary === 'media'
+        ? 'Download, organize & preview source media'
+        : primary === 'library'
+          ? 'Inspiration, creative assets & brand hub'
+          : projectTitle;
 
   return (
-    <div className="min-h-dvh w-full studio-backdrop p-2 sm:py-3.5 sm:pr-3.5 sm:pl-2 pb-[calc(var(--mobile-nav-height)+var(--safe-bottom)+12px)] sm:pb-3.5 flex items-stretch justify-center overflow-x-hidden">
-      <div className="w-full max-w-[1640px] min-h-[calc(100dvh-var(--mobile-nav-height)-var(--safe-bottom)-20px)] sm:min-h-[calc(100dvh-28px)] lg:h-[calc(100dvh-28px)] flex gap-2.5 sm:gap-3 lg:overflow-hidden">
+    <div
+      className={`min-h-dvh w-full studio-backdrop flex items-stretch justify-center overflow-x-hidden ${
+        isTimelineView
+          ? 'p-1 sm:p-1.5 pb-[calc(var(--mobile-nav-height)+var(--safe-bottom)+6px)] sm:pb-1.5'
+          : 'p-1.5 sm:py-2.5 sm:pr-2.5 sm:pl-2 pb-[calc(var(--mobile-nav-height)+var(--safe-bottom)+10px)] sm:pb-2.5'
+      }`}
+    >
+      <div
+        className={`w-full flex lg:overflow-hidden ${
+          isTimelineView
+            ? 'max-w-none min-h-[calc(100dvh-var(--mobile-nav-height)-var(--safe-bottom)-10px)] sm:min-h-[calc(100dvh-12px)] lg:h-[calc(100dvh-12px)] gap-1.5'
+            : 'max-w-[1640px] min-h-[calc(100dvh-var(--mobile-nav-height)-var(--safe-bottom)-16px)] sm:min-h-[calc(100dvh-20px)] lg:h-[calc(100dvh-20px)] gap-2 sm:gap-2.5'
+        }`}
+      >
         {/* Desktop & Tablet Compact Rail — strictly 3 Primary Sections */}
         <aside
           aria-label="Primary sidebar"
-          className="hidden sm:flex w-[76px] shrink-0 flex-col items-center pt-1.5 pb-2.5"
+          className={`hidden sm:flex shrink-0 flex-col items-center py-2.5 sq-topbar surface-topbar ${isTimelineView ? 'w-[62px]' : 'w-[72px]'}`}
         >
-          {/* Decorative window dots preserving Studio Pastel aesthetic */}
-          <div className="flex items-center justify-center gap-1.5 mb-2.5 shrink-0" aria-hidden="true">
-            <span className="h-2.5 w-2.5 sq-round bg-[#FF5F56]" />
-            <span className="h-2.5 w-2.5 sq-round bg-[#FFBD2E]" />
-            <span className="h-2.5 w-2.5 sq-round bg-[#27C93F]" />
-          </div>
-
           {/* Muse Space mark */}
           <button
             type="button"
@@ -176,13 +204,13 @@ export function MuseShell({
             }}
             aria-label="Muse Space Home"
             title="Muse Space"
-            className="mb-3 inline-flex items-center justify-center p-1.5 sq-control hover:bg-black/[0.05] dark:hover:bg-white/[0.07] active:scale-95 transition shrink-0 cursor-pointer"
+            className="mb-4 inline-flex h-10 w-10 items-center justify-center sq-control bg-[#F4F4F1] dark:bg-[#191920] ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.08] hover:scale-[1.03] active:scale-95 transition shrink-0 cursor-pointer"
           >
-            <span className="h-[19px] w-[19px] sq-mini bg-[#F7ACEB] dark:bg-[#F7C6EE] ring-1 ring-black/[0.08] -rotate-6 block" />
-            <span className="h-[19px] w-[19px] sq-mini bg-[#E6F15D] dark:bg-[#EDF485] ring-1 ring-black/[0.08] -ml-1.5 rotate-6 block" />
+            <span className="h-[15px] w-[15px] sq-mini bg-[#F7ACEB] dark:bg-[#F7C6EE] ring-1 ring-black/[0.08] -rotate-6 block" />
+            <span className="h-[15px] w-[15px] sq-mini bg-[#E6F15D] dark:bg-[#EDF485] ring-1 ring-black/[0.08] -ml-1.5 rotate-6 block" />
           </button>
 
-          <nav className="flex flex-col items-center gap-2 w-full px-1" aria-label="Muse Space primary navigation">
+          <nav className="flex flex-col items-center gap-1.5 w-full px-1.5" aria-label="Muse Space primary navigation">
             {PRIMARY_ITEMS.map((item) => {
               const active = !inSystem && primary === item.id;
               const Icon = active ? item.activeIcon : item.icon;
@@ -195,22 +223,28 @@ export function MuseShell({
                     onPrimaryChange(item.id);
                   }}
                   aria-current={active ? 'page' : undefined}
-                  className="group flex flex-col items-center gap-0.5 w-full cursor-pointer active:scale-95 transition-transform"
+                  className="group relative flex flex-col items-center gap-1 w-full py-1 cursor-pointer active:scale-95 transition-transform"
                 >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -left-1.5 top-2.5 h-5 w-[2.5px] rounded-r-full bg-[#F9B4ED] dark:bg-[#F7C6EE]"
+                    />
+                  )}
                   <span
-                    className={`inline-flex h-10 w-10 items-center justify-center sq-control transition-colors ${
+                    className={`inline-flex h-9 w-9 items-center justify-center sq-control transition-colors ${
                       active
                         ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] btn-tactile-pink'
                         : 'text-[#60605E] dark:text-[#9C9CA8] group-hover:bg-black/[0.055] dark:group-hover:bg-white/[0.08] group-hover:text-[#141416] dark:group-hover:text-[#F5F5F7]'
                     }`}
                   >
-                    <Icon className="h-[20px] w-[20px]" strokeWidth={1.7} />
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={1.7} />
                   </span>
                   <span
-                    className={`text-[10.5px] leading-tight ${
+                    className={`text-[10.5px] leading-tight tracking-[-0.005em] ${
                       active
-                        ? 'font-semibold text-[#141416] dark:text-[#F5F5F7]'
-                        : 'text-[#646460] dark:text-[#9898A3]'
+                        ? 'font-semibold text-[#141416] dark:text-[#F4F4F6]'
+                        : 'font-medium text-[#646460] dark:text-[#888896]'
                     }`}
                   >
                     {item.label}
@@ -221,20 +255,22 @@ export function MuseShell({
           </nav>
 
           {/* Subtle utility controls (NOT primary navigation items) */}
-          <div className="mt-auto pt-4 flex flex-col items-center gap-1.5 shrink-0">
+          <div className="mt-auto pt-3 flex flex-col items-center gap-1 shrink-0">
+            <span className="h-px w-6 bg-black/[0.08] dark:bg-white/[0.08] mb-1" aria-hidden="true" />
+
             <button
               type="button"
               onClick={() => onSystemViewChange(systemView === 'components' ? 'none' : 'components')}
               title="UI Kit & Component Library"
               aria-label="Open Component Library"
               aria-current={systemView === 'components' ? 'page' : undefined}
-              className={`inline-flex h-9 w-9 items-center justify-center sq-control cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141416]/30 dark:focus-visible:ring-[#F7C6EE]/60 ${
+              className={`inline-flex h-9 w-9 items-center justify-center sq-control cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F7C6EE]/60 ${
                 systemView === 'components'
                   ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] btn-tactile-pink'
-                  : 'text-[#62605C] dark:text-[#9C9CA8] hover:bg-black/[0.055] dark:hover:bg-white/[0.08]'
+                  : 'text-[#62605C] dark:text-[#8D8D9A] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] hover:text-[#141416] dark:hover:text-[#F4F4F6]'
               }`}
             >
-              {systemView === 'components' ? <Widget5Bold className="h-[18px] w-[18px]" /> : <Widget5Linear className="h-[18px] w-[18px]" strokeWidth={1.7} />}
+              {systemView === 'components' ? <Widget5Bold className="h-[17px] w-[17px]" /> : <Widget5Linear className="h-[17px] w-[17px]" strokeWidth={1.7} />}
             </button>
 
             <button
@@ -243,16 +279,16 @@ export function MuseShell({
               title="Design Tokens"
               aria-label="Open Design Tokens"
               aria-current={systemView === 'system' ? 'page' : undefined}
-              className={`inline-flex h-9 w-9 items-center justify-center sq-control cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141416]/30 dark:focus-visible:ring-[#F7C6EE]/60 ${
+              className={`inline-flex h-9 w-9 items-center justify-center sq-control cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F7C6EE]/60 ${
                 systemView === 'system'
                   ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] btn-tactile-pink'
-                  : 'text-[#62605C] dark:text-[#9C9CA8] hover:bg-black/[0.055] dark:hover:bg-white/[0.08]'
+                  : 'text-[#62605C] dark:text-[#8D8D9A] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] hover:text-[#141416] dark:hover:text-[#F4F4F6]'
               }`}
             >
-              <PaletteLinear className="h-[18px] w-[18px]" strokeWidth={1.7} />
+              <PaletteLinear className="h-[17px] w-[17px]" strokeWidth={1.7} />
             </button>
 
-            <span className="h-px w-6 bg-black/10 dark:bg-white/10 my-0.5" aria-hidden="true" />
+            <span className="h-px w-6 bg-black/[0.08] dark:bg-white/[0.08] my-1" aria-hidden="true" />
 
             <button
               type="button"
@@ -271,8 +307,12 @@ export function MuseShell({
         </aside>
 
         {/* Right Column: Top Bar + Workspace */}
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 sm:gap-3 lg:overflow-hidden">
-          <header className="h-[56px] sm:h-[60px] shrink-0 sq-topbar surface-topbar px-2.5 sm:px-3.5 flex items-center justify-between gap-2 sm:gap-3">
+        <div className={`flex-1 min-w-0 min-h-0 flex flex-col lg:overflow-hidden ${isTimelineView ? 'gap-1.5' : 'gap-2 sm:gap-2.5'}`}>
+          <header
+            className={`shrink-0 sq-topbar surface-topbar px-2.5 sm:px-3 flex items-center justify-between gap-2 sm:gap-2.5 ${
+              isTimelineView ? 'h-[48px] sm:h-[52px]' : 'h-[54px] sm:h-[56px]'
+            }`}
+          >
             {/* Left: Contextual Title (+ Back from UI Kit) */}
             <div className="flex items-center gap-2 min-w-0 flex-1">
               {inSystem && (
@@ -286,19 +326,44 @@ export function MuseShell({
                 </button>
               )}
               <div className="min-w-0 leading-tight">
-                <h1 className="font-display text-[14px] sm:text-[15px] font-semibold tracking-[-0.015em] text-[#161618] dark:text-[#F5F5F7] truncate">
-                  {title}
-                </h1>
-                <div className="text-[11px] text-[#62605C] dark:text-[#9898A3] truncate max-w-[180px] sm:max-w-[240px]">
-                  {subtitle}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <h1 className="font-display text-[13.5px] sm:text-[14.5px] font-semibold tracking-[-0.015em] text-[#161618] dark:text-[#F5F5F7] truncate">
+                    {title}
+                  </h1>
+                  {!inSystem && projectSwitcher && (
+                    <span className="hidden sm:inline-flex items-center text-black/20 dark:text-white/20 text-[12px]">/</span>
+                  )}
+                  {!inSystem && projectSwitcher && (
+                    <div className="hidden sm:block min-w-0">{projectSwitcher}</div>
+                  )}
                 </div>
+                {isTimelineView ? (
+                  <button
+                    type="button"
+                    onClick={onSaveTimeline}
+                    title={timelineSaveStatus === 'saved' ? 'All changes saved locally' : 'Click to save snapshot'}
+                    className="inline-flex items-center gap-1.5 text-[10.5px] text-[#62605C] dark:text-[#9898A3] hover:text-[#141416] dark:hover:text-[#F5F5F7] transition-colors truncate max-w-[200px] sm:max-w-[260px] cursor-pointer"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                        timelineSaveStatus === 'saved' ? 'bg-[#3AA76D]' : 'bg-[#E5A03D]'
+                      }`}
+                    />
+                    <span className="truncate">{subtitle}</span>
+                  </button>
+                ) : (
+                  <div className="text-[10.5px] text-[#62605C] dark:text-[#9898A3] truncate max-w-[180px] sm:max-w-[240px]">
+                    {subtitle}
+                  </div>
+                )}
               </div>
             </div>
 
             {/* Center: Secondary Navigation (Desktop >= 1024px) */}
             <nav
               aria-label="Secondary navigation"
-              className="hidden lg:flex items-center h-[42px] gap-1 sq-track surface-track bg-[#ECECE8] dark:bg-[#09090C] p-[3px] shrink-0"
+              className="hidden lg:flex items-center h-[38px] gap-0.5 sq-track surface-track bg-[#ECECE7] dark:bg-[#09090C] p-[3px] shrink-0"
             >
               {secondaryTabs.map((tab) => (
                 <button
@@ -306,7 +371,7 @@ export function MuseShell({
                   type="button"
                   onClick={tab.onClick}
                   aria-current={tab.active ? 'page' : undefined}
-                  className={`h-full inline-flex items-center justify-center sq-tab px-3.5 xl:px-5 text-[12.5px] xl:text-[13px] leading-none whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`h-full inline-flex items-center justify-center sq-tab px-4 xl:px-4.5 text-[12.5px] leading-none whitespace-nowrap shrink-0 cursor-pointer ${
                     tab.active
                       ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] font-bold btn-tactile-pink'
                       : 'text-[#5A5A57] dark:text-[#D8D8E0] font-medium hover:bg-black/[0.045] dark:hover:bg-white/[0.08] hover:text-[#141416] dark:hover:text-white transition-colors'
@@ -317,9 +382,9 @@ export function MuseShell({
               ))}
             </nav>
 
-            {/* Right: Search, Command, Undo/Redo, Notifications, Shortcuts, Tasks & Contextual AI */}
+            {/* Right: Streamlined on Timeline (Notifications, Tasks, Settings, Export) or full global controls elsewhere */}
             <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-              {onOpenSearch && (
+              {!isTimelineView && onOpenSearch && (
                 <button
                   type="button"
                   onClick={onOpenSearch}
@@ -331,7 +396,7 @@ export function MuseShell({
                 </button>
               )}
 
-              {onOpenCommandPalette && (
+              {!isTimelineView && onOpenCommandPalette && (
                 <button
                   type="button"
                   onClick={onOpenCommandPalette}
@@ -340,11 +405,11 @@ export function MuseShell({
                   className="hidden sm:inline-flex items-center gap-1 h-9 px-2.5 sq-btn-sm btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#141416] dark:text-[#F5F5F7] text-[11.5px] font-semibold cursor-pointer"
                 >
                   <CommandIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
-                  <span className="hidden xl:inline text-[10.5px] opacity-70">⌘K</span>
+                  <span className="hidden xl:inline text-[11px] font-semibold opacity-75 leading-none">K</span>
                 </button>
               )}
 
-              {(onUndo || onRedo) && (
+              {!isTimelineView && (onUndo || onRedo) && (
                 <div className="hidden lg:inline-flex items-center gap-0.5">
                   <button
                     type="button"
@@ -378,7 +443,7 @@ export function MuseShell({
                 />
               )}
 
-              {onOpenShortcuts && (
+              {!isTimelineView && onOpenShortcuts && (
                 <button
                   type="button"
                   onClick={onOpenShortcuts}
@@ -418,20 +483,45 @@ export function MuseShell({
                 )}
               </button>
 
-              <button
-                type="button"
-                onClick={onOpenAi}
-                aria-label="Open contextual AI"
-                className="hidden sm:inline-flex items-center gap-1.5 sq-btn bg-[#EAF468] hover:bg-[#E0EB52] dark:bg-[#EDF485] dark:hover:bg-[#E3EC6B] min-h-[36px] px-3.5 text-[12.5px] font-bold text-[#141410] btn-tactile-pastel cursor-pointer whitespace-nowrap"
-              >
-                <StarsLinear className="h-4 w-4" strokeWidth={1.9} />
-                <span>AI</span>
-              </button>
+              {isTimelineView && (
+                <button
+                  type="button"
+                  onClick={onOpenTimelineSettings}
+                  aria-label="Timeline Settings"
+                  title="Timeline Settings"
+                  className="inline-flex h-9 w-9 items-center justify-center sq-control btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#141416] dark:text-[#F5F5F7] hover:bg-[#E7E7E2] dark:hover:bg-[#262630] cursor-pointer shrink-0"
+                >
+                  <SettingsMinimalisticIcon className="h-[17px] w-[17px]" strokeWidth={1.8} />
+                </button>
+              )}
+
+              {isTimelineView ? (
+                <button
+                  type="button"
+                  onClick={onOpenTimelineExport}
+                  aria-label="Export timeline"
+                  title="Export timeline"
+                  className="inline-flex items-center justify-center gap-1.5 sq-btn bg-[#EAF468] hover:bg-[#E0EB52] dark:bg-[#EDF485] dark:hover:bg-[#E3EC6B] h-9 w-9 sm:w-auto sm:min-h-[36px] sm:px-3.5 text-[12.5px] font-bold text-[#141410] btn-tactile-pastel cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <ExportIcon className="h-4 w-4" strokeWidth={1.9} />
+                  <span className="hidden sm:inline">Export</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenAi}
+                  aria-label="Open contextual AI"
+                  className="hidden sm:inline-flex items-center gap-1.5 sq-btn bg-[#EAF468] hover:bg-[#E0EB52] dark:bg-[#EDF485] dark:hover:bg-[#E3EC6B] min-h-[36px] px-3.5 text-[12.5px] font-bold text-[#141410] btn-tactile-pastel cursor-pointer whitespace-nowrap"
+                >
+                  <StarsLinear className="h-4 w-4" strokeWidth={1.9} />
+                  <span>AI</span>
+                </button>
+              )}
             </div>
           </header>
 
           {/* Mobile & Tablet Horizontally Scrollable Secondary Tabs */}
-          <div className="flex lg:hidden items-center h-[44px] gap-1 overflow-x-auto no-scrollbar sq-track surface-track bg-[#ECECE8] dark:bg-[#141418] p-[3px] shrink-0">
+          <div className="flex lg:hidden items-center h-[42px] gap-0.5 overflow-x-auto no-scrollbar sq-track surface-track bg-[#ECECE7] dark:bg-[#09090C] p-[3px] shrink-0">
             {secondaryTabs.map((tab) => (
               <button
                 key={tab.id}
@@ -484,9 +574,9 @@ export function MuseShell({
                       : 'text-[#60605E] dark:text-[#9C9CA8]'
                   }`}
                 >
-                  <Icon className="h-[19px] w-[19px]" strokeWidth={1.7} />
+                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.7} />
                 </span>
-                <span className={`text-[10px] leading-none ${active ? 'font-semibold text-[#141416] dark:text-[#F5F5F7]' : 'text-[#646460] dark:text-[#9898A3]'}`}>
+                <span className={`text-[10px] leading-none ${active ? 'font-semibold text-[#141416] dark:text-[#F4F4F6]' : 'font-medium text-[#646460] dark:text-[#888896]'}`}>
                   {item.label}
                 </span>
               </button>
@@ -499,15 +589,15 @@ export function MuseShell({
             aria-label="Open workspace tasks"
             className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] sq-control cursor-pointer active:scale-95 transition-transform"
           >
-            <span className="relative inline-flex h-8 w-10 items-center justify-center sq-control text-[#60605E] dark:text-[#9C9CA8]">
-              <ChecklistLinear className="h-[19px] w-[19px]" strokeWidth={1.7} />
+            <span className="relative inline-flex h-8 w-10 items-center justify-center sq-control text-[#60605C] dark:text-[#8E8E9B]">
+              <ChecklistLinear className="h-[18px] w-[18px]" strokeWidth={1.7} />
               {taskCount > 0 && (
-                <span className="absolute -top-0.5 right-0 inline-flex min-w-[15px] h-[15px] items-center justify-center sq-chip bg-[#F9B4ED] px-1 text-[9px] font-bold text-[#141416] font-tabular">
+                <span className="absolute -top-0.5 right-0 inline-flex min-w-[14px] h-[14px] items-center justify-center sq-chip bg-[#F9B4ED] dark:bg-[#F7C6EE] px-1 text-[9px] font-bold text-[#141416] font-tabular">
                   {taskCount}
                 </span>
               )}
             </span>
-            <span className="text-[10px] leading-none text-[#646460] dark:text-[#9898A3]">Tasks</span>
+            <span className="text-[10px] leading-none font-medium text-[#646460] dark:text-[#888896]">Tasks</span>
           </button>
 
           <button
@@ -517,9 +607,9 @@ export function MuseShell({
             className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] sq-control cursor-pointer active:scale-95 transition-transform"
           >
             <span className="inline-flex h-8 w-10 items-center justify-center sq-control bg-[#EDF485] text-[#141410] btn-tactile-pastel">
-              <StarsLinear className="h-[19px] w-[19px]" strokeWidth={1.9} />
+              <StarsLinear className="h-[18px] w-[18px]" strokeWidth={1.9} />
             </span>
-            <span className="text-[10px] leading-none font-semibold text-[#141416] dark:text-[#F5F5F7]">AI</span>
+            <span className="text-[10px] leading-none font-semibold text-[#141416] dark:text-[#F4F4F6]">AI</span>
           </button>
         </div>
       </nav>

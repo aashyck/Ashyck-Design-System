@@ -63,6 +63,20 @@ import { CommandItem, CommandPalette, NotificationItem, Toast } from './componen
 import { Button } from './components/ds/Button';
 import type { TaskItem, TaskPriority } from './components/ds/Tasks';
 import type { LogoVariantId } from './components/ds/Brand';
+import { ProjectSwitcher } from './components/muse/ProjectSwitcher';
+import {
+  EMPTY_TIMELINE_PROJECT,
+  INITIAL_TIMELINE_PROJECT,
+  type TimelineDocumentState,
+} from './data/timelineDemoData';
+import {
+  deleteLocalMediaBlob,
+  getLocalMediaBlob,
+  ingestLocalMediaFile,
+  loadWorkspaceState,
+  saveWorkspaceState,
+  type MuseProject,
+} from './utils/workspaceStorage';
 
 const ComponentsView = React.lazy(() =>
   import('./components/ComponentsView').then((m) => ({ default: m.ComponentsView })),
@@ -211,48 +225,137 @@ export default function App() {
   const [systemView, setSystemView] = useState<SystemViewMode>(initialRoute.systemView);
   const [invalidRoute, setInvalidRoute] = useState<string | null>(initialRoute.invalidPath);
 
-  // Shared Cross-Workspace Resource Context (Separated Mock Data Layer)
-  const projectTitle = '5 ways i use AI as a content creator';
-  const [brollClips, setBrollClips] = useState<BrollClip[]>(INITIAL_BROLL_CLIPS);
-  const [collections] = useState(INITIAL_COLLECTIONS);
-  const [duplicates] = useState<DuplicateGroup[]>(INITIAL_DUPLICATES);
-  const [selectedMediaId, setSelectedMediaId] = useState<string | null>(INITIAL_BROLL_CLIPS[0]?.id ?? null);
-  const [recentMediaIds, setRecentMediaIds] = useState<string[]>(
-    INITIAL_BROLL_CLIPS[0] ? [INITIAL_BROLL_CLIPS[0].id] : [],
+  // Hydrate initial persisted workspace state from browser storage (runs once)
+  const persisted = useMemo(() => (typeof window !== 'undefined' ? loadWorkspaceState() : null), []);
+
+  const defaultProject = useMemo<MuseProject>(
+    () => ({
+      id: 'proj-main',
+      name: '5 ways i use AI as a content creator',
+      description: 'Creator workflow showcase',
+      updatedAt: 'Today',
+      attachedMediaIds: INITIAL_BROLL_CLIPS[0] ? [INITIAL_BROLL_CLIPS[0].id] : [],
+      attachedAssetNames: ['hero-desk-daylight.jpg'],
+      editorRefs: ['mr-1'],
+      editorColors: ['c1', 'c2'],
+      logoVariant: 'primary',
+      timelineDoc: INITIAL_TIMELINE_PROJECT,
+    }),
+    [],
   );
 
-  // Download Queue, Assets, Inspiration Boards & Multi-Brand State
-  const [downloadJobs, setDownloadJobs] = useState<DemoDownloadJob[]>(createInitialDownloadJobs);
-  const [libraryAssets, setLibraryAssets] = useState<DemoCreativeAsset[]>(() =>
-    createInitialAssets(INITIAL_BROLL_CLIPS),
+  // Multi-project state (Create, Rename, Duplicate, Delete, Switch)
+  const [projects, setProjects] = useState<MuseProject[]>(() =>
+    persisted?.projects?.length ? persisted.projects : [defaultProject],
   );
-  const [boards, setBoards] = useState<DemoInspirationBoard[]>(() =>
-    createInitialInspirationBoards(INITIAL_BROLL_CLIPS),
+  const [activeProjectId, setActiveProjectId] = useState<string>(
+    () => persisted?.activeProjectId ?? persisted?.projects?.[0]?.id ?? defaultProject.id,
   );
-  const [activeBoardId, setActiveBoardId] = useState<string>('board-autumn');
-  const [brands, setBrands] = useState<DemoBrandProfile[]>(createInitialBrandProfiles);
-  const [activeBrandId, setActiveBrandId] = useState<string>('brand-muse-v24');
+  const activeProject = useMemo(
+    () => projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? defaultProject,
+    [projects, activeProjectId, defaultProject],
+  );
+  const projectTitle = activeProject.name;
+
+  // Shared Cross-Workspace Resource Context (auto-saved to browser storage)
+  const [brollClips, setBrollClips] = useState<BrollClip[]>(() =>
+    persisted?.brollClips?.length ? persisted.brollClips : INITIAL_BROLL_CLIPS,
+  );
+  const [collections] = useState(INITIAL_COLLECTIONS);
+  const [duplicates] = useState<DuplicateGroup[]>(INITIAL_DUPLICATES);
+  const [selectedMediaId, setSelectedMediaId] = useState<string | null>(
+    () => (persisted?.brollClips?.[0]?.id ?? INITIAL_BROLL_CLIPS[0]?.id ?? null),
+  );
+  const [recentMediaIds, setRecentMediaIds] = useState<string[]>(() =>
+    persisted?.recentMediaIds ?? (INITIAL_BROLL_CLIPS[0] ? [INITIAL_BROLL_CLIPS[0].id] : []),
+  );
+  const [uploadBusy, setUploadBusy] = useState(false);
+
+  // Download Queue, Assets, Inspiration Boards, Multi-Brand & Persisted Metadata
+  const [downloadJobs, setDownloadJobs] = useState<DemoDownloadJob[]>(
+    () => persisted?.downloadJobs ?? createInitialDownloadJobs(),
+  );
+  const [libraryAssets, setLibraryAssets] = useState<DemoCreativeAsset[]>(
+    () => persisted?.libraryAssets ?? createInitialAssets(INITIAL_BROLL_CLIPS),
+  );
+  const [boards, setBoards] = useState<DemoInspirationBoard[]>(
+    () => persisted?.boards ?? createInitialInspirationBoards(INITIAL_BROLL_CLIPS),
+  );
+  const [activeBoardId, setActiveBoardId] = useState<string>(
+    () => persisted?.activeBoardId ?? 'board-autumn',
+  );
+  const [brands, setBrands] = useState<DemoBrandProfile[]>(
+    () => persisted?.brands ?? createInitialBrandProfiles(),
+  );
+  const [activeBrandId, setActiveBrandId] = useState<string>(
+    () => persisted?.activeBrandId ?? 'brand-muse-v24',
+  );
+  const [clipEdits, setClipEdits] = useState<Record<string, { title: string; description: string }>>(
+    () => persisted?.clipEdits ?? {},
+  );
+  const [cloudMap, setCloudMap] = useState<Record<string, boolean>>(
+    () => persisted?.cloudMap ?? {},
+  );
+  const [bookmarksByClip, setBookmarksByClip] = useState<
+    Record<string, { id: string; label: string; note: string; timeSec: number }[]>
+  >(
+    () =>
+      persisted?.bookmarksByClip ?? {
+        b1: [{ id: 'bm-init-1', label: '0:02 · Opening Beat', note: 'Clean morning cup pour before speech hook.', timeSec: 2.0 }],
+      },
+  );
 
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>('la-1');
   const [attachedMediaIds, setAttachedMediaIds] = useState<string[]>(
-    INITIAL_BROLL_CLIPS[0] ? [INITIAL_BROLL_CLIPS[0].id] : [],
+    () => activeProject.attachedMediaIds,
   );
-  const [attachedAssetNames, setAttachedAssetNames] = useState<string[]>(['hero-desk-daylight.jpg']);
-  const [editorRefs, setEditorRefs] = useState<string[]>(['mr-1']);
-  const [logoVariant, setLogoVariant] = useState<LogoVariantId>('primary');
-  const [editorColors, setEditorColors] = useState<string[]>(['c1', 'c2']);
+  const [attachedAssetNames, setAttachedAssetNames] = useState<string[]>(
+    () => activeProject.attachedAssetNames,
+  );
+  const [editorRefs, setEditorRefs] = useState<string[]>(() => activeProject.editorRefs);
+  const [logoVariant, setLogoVariant] = useState<LogoVariantId>(() => activeProject.logoVariant);
+  const [editorColors, setEditorColors] = useState<string[]>(() => activeProject.editorColors);
 
   // Global Contextual Sheets, Search, Command Palette, Shortcuts & Notifications
   const [aiOpen, setAiOpen] = useState(false);
   const [tasksOpen, setTasksOpen] = useState(false);
-  const [tasks, setTasks] = useState<TaskItem[]>(createInitialTasks);
+  const [tasks, setTasks] = useState<TaskItem[]>(() => persisted?.tasks ?? createInitialTasks());
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [recentCommandIds, setRecentCommandIds] = useState<string[]>([]);
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [recentSearchQueries, setRecentSearchQueries] = useState<string[]>(['daylight', 'contrast']);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(createInitialNotifications);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(
+    () => persisted?.notifications ?? createInitialNotifications(),
+  );
   const [alertDismissed, setAlertDismissed] = useState(false);
+
+  // Timeline top-bar integration state (replaces redundant second toolbar)
+  const [timelineMeta, setTimelineMeta] = useState<{
+    name: string;
+    saveStatus: 'saved' | 'unsaved';
+    lastSavedLabel: string;
+  }>({
+    name: 'Travel Film — Cinematic Edit',
+    saveStatus: 'saved',
+    lastSavedLabel: 'Just now',
+  });
+  const [timelineSettingsOpen, setTimelineSettingsOpen] = useState(false);
+  const [timelineExportOpen, setTimelineExportOpen] = useState(false);
+  const [timelineSaveTrigger, setTimelineSaveTrigger] = useState(0);
+
+  const handleTimelineMetaChange = useCallback(
+    (meta: { name: string; saveStatus: 'saved' | 'unsaved'; lastSavedLabel: string }) => {
+      setTimelineMeta((prev) =>
+        prev.name === meta.name &&
+        prev.saveStatus === meta.saveStatus &&
+        prev.lastSavedLabel === meta.lastSavedLabel
+          ? prev
+          : meta,
+      );
+    },
+    [],
+  );
 
   // Undo / Redo Snapshot Stack
   const [undoStack, setUndoStack] = useState<WorkspaceSnapshot[]>([]);
@@ -331,6 +434,112 @@ export default function App() {
       // Ignore storage errors inside restricted iframes
     }
   }, [surfaceStyle]);
+
+  // Re-hydrate local uploaded video/audio/image Blobs from IndexedDB on load
+  useEffect(() => {
+    const localClips = brollClips.filter((c) => c.hasLocalBlob && !c.mediaUrl);
+    if (localClips.length === 0) return;
+    let cancelled = false;
+    const createdUrls: string[] = [];
+    void Promise.all(
+      localClips.map(async (clip) => {
+        const blob = await getLocalMediaBlob(clip.id);
+        if (!blob || cancelled) return null;
+        const url = URL.createObjectURL(blob);
+        createdUrls.push(url);
+        return { id: clip.id, url, isImage: clip.mediaKind === 'image' };
+      }),
+    ).then((results) => {
+      if (cancelled) return;
+      const valid = results.filter((r): r is { id: string; url: string; isImage: boolean } => Boolean(r));
+      if (valid.length === 0) return;
+      const byId = new Map(valid.map((v) => [v.id, v]));
+      setBrollClips((prev) =>
+        prev.map((c) => {
+          const hit = byId.get(c.id);
+          if (!hit) return c;
+          return {
+            ...c,
+            mediaUrl: hit.url,
+            image: hit.isImage ? hit.url : c.posterDataUrl ?? c.image,
+          };
+        }),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Run only once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep active project synced with editor attachments & selections
+  useEffect(() => {
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (p.id !== activeProjectId) return p;
+        if (
+          p.attachedMediaIds === attachedMediaIds &&
+          p.attachedAssetNames === attachedAssetNames &&
+          p.editorRefs === editorRefs &&
+          p.editorColors === editorColors &&
+          p.logoVariant === logoVariant
+        ) {
+          return p;
+        }
+        return {
+          ...p,
+          attachedMediaIds,
+          attachedAssetNames,
+          editorRefs,
+          editorColors,
+          logoVariant,
+        };
+      }),
+    );
+  }, [activeProjectId, attachedMediaIds, attachedAssetNames, editorRefs, editorColors, logoVariant]);
+
+  // Auto-save entire workspace state to browser localStorage (debounced)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      saveWorkspaceState({
+        version: 1,
+        savedAt: new Date().toISOString(),
+        activeProjectId,
+        projects,
+        brollClips,
+        libraryAssets,
+        boards,
+        brands,
+        activeBrandId,
+        activeBoardId,
+        downloadJobs,
+        tasks,
+        notifications,
+        recentMediaIds,
+        clipEdits,
+        cloudMap,
+        bookmarksByClip,
+      });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [
+    activeProjectId,
+    projects,
+    brollClips,
+    libraryAssets,
+    boards,
+    brands,
+    activeBrandId,
+    activeBoardId,
+    downloadJobs,
+    tasks,
+    notifications,
+    recentMediaIds,
+    clipEdits,
+    cloudMap,
+    bookmarksByClip,
+  ]);
 
   const showToast = useCallback(
     (message: string, opts?: { tone?: 'success' | 'info' | 'warning' | 'error'; canUndo?: boolean }) => {
@@ -471,13 +680,177 @@ export default function App() {
   const handleRemoveClips = (ids: string[]) => {
     recordUndoSnapshot(`Remove ${ids.length} clip(s)`);
     const removeSet = new Set(ids);
+    brollClips
+      .filter((c) => removeSet.has(c.id) && c.hasLocalBlob)
+      .forEach((c) => {
+        if (c.mediaUrl?.startsWith('blob:')) URL.revokeObjectURL(c.mediaUrl);
+        void deleteLocalMediaBlob(c.id);
+      });
     setBrollClips((prev) => prev.filter((c) => !removeSet.has(c.id)));
     setAttachedMediaIds((prev) => prev.filter((id) => !removeSet.has(id)));
     if (selectedMediaId && removeSet.has(selectedMediaId)) {
       setSelectedMediaId(null);
     }
-    showToast(`Removed ${ids.length} clip(s) from session`, { tone: 'warning', canUndo: true });
+    showToast(`Removed ${ids.length} clip(s) from workspace`, { tone: 'warning', canUndo: true });
   };
+
+  const handleUploadFiles = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return;
+      setUploadBusy(true);
+      try {
+        const ingested = await Promise.all(files.map((f) => ingestLocalMediaFile(f)));
+        const newClips = ingested.map((item) => item.clip);
+        setBrollClips((prev) => [...newClips, ...prev]);
+        setSelectedMediaId(newClips[0].id);
+        setCloudMap((prev) => {
+          const next = { ...prev };
+          newClips.forEach((c) => {
+            next[c.id] = false;
+          });
+          return next;
+        });
+        showToast(`Uploaded ${newClips.length} file(s) & saved locally`);
+      } catch {
+        showToast('Could not read one or more uploaded files.', { tone: 'error' });
+      } finally {
+        setUploadBusy(false);
+      }
+    },
+    [showToast],
+  );
+
+  const handleSelectProject = useCallback(
+    (id: string) => {
+      const target = projects.find((p) => p.id === id);
+      if (!target) return;
+      setActiveProjectId(id);
+      setAttachedMediaIds(target.attachedMediaIds);
+      setAttachedAssetNames(target.attachedAssetNames);
+      setEditorRefs(target.editorRefs);
+      setEditorColors(target.editorColors);
+      setLogoVariant(target.logoVariant);
+      setTimelineMeta({
+        name: target.timelineDoc.settings.name || target.name,
+        saveStatus: 'saved',
+        lastSavedLabel: 'Auto-saved',
+      });
+      showToast(`Switched to "${target.name}"`, { tone: 'info' });
+    },
+    [projects, showToast],
+  );
+
+  const handleCreateProject = useCallback(
+    (name: string) => {
+      const id = `proj-${Date.now().toString(36)}`;
+      const freshDoc: TimelineDocumentState = {
+        ...EMPTY_TIMELINE_PROJECT,
+        settings: {
+          ...EMPTY_TIMELINE_PROJECT.settings,
+          name,
+        },
+      };
+      const created: MuseProject = {
+        id,
+        name,
+        description: 'New Muse Space project',
+        updatedAt: 'Just now',
+        attachedMediaIds: [],
+        attachedAssetNames: [],
+        editorRefs: [],
+        editorColors: ['c1', 'c2'],
+        logoVariant: 'primary',
+        timelineDoc: freshDoc,
+      };
+      setProjects((prev) => [created, ...prev]);
+      setActiveProjectId(id);
+      setAttachedMediaIds([]);
+      setAttachedAssetNames([]);
+      setEditorRefs([]);
+      setEditorColors(['c1', 'c2']);
+      setLogoVariant('primary');
+      showToast(`Created project "${name}"`);
+    },
+    [showToast],
+  );
+
+  const handleRenameProject = useCallback(
+    (id: string, name: string) => {
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.id === id
+            ? {
+                ...p,
+                name,
+                updatedAt: 'Just now',
+                timelineDoc: {
+                  ...p.timelineDoc,
+                  settings: { ...p.timelineDoc.settings, name },
+                },
+              }
+            : p,
+        ),
+      );
+      showToast(`Renamed project to "${name}"`);
+    },
+    [showToast],
+  );
+
+  const handleDuplicateProject = useCallback(
+    (id: string) => {
+      const source = projects.find((p) => p.id === id);
+      if (!source) return;
+      const copyId = `proj-${Date.now().toString(36)}`;
+      const copyName = `${source.name} (Copy)`;
+      const copy: MuseProject = {
+        ...source,
+        id: copyId,
+        name: copyName,
+        updatedAt: 'Just now',
+        timelineDoc: {
+          ...source.timelineDoc,
+          settings: { ...source.timelineDoc.settings, name: copyName },
+        },
+      };
+      setProjects((prev) => [copy, ...prev]);
+      setActiveProjectId(copyId);
+      showToast(`Duplicated "${source.name}"`);
+    },
+    [projects, showToast],
+  );
+
+  const handleDeleteProject = useCallback(
+    (id: string) => {
+      setProjects((prev) => {
+        if (prev.length <= 1) return prev;
+        const next = prev.filter((p) => p.id !== id);
+        if (activeProjectId === id && next[0]) {
+          setActiveProjectId(next[0].id);
+          setAttachedMediaIds(next[0].attachedMediaIds);
+          setAttachedAssetNames(next[0].attachedAssetNames);
+          setEditorRefs(next[0].editorRefs);
+          setEditorColors(next[0].editorColors);
+          setLogoVariant(next[0].logoVariant);
+        }
+        return next;
+      });
+      showToast('Deleted project', { tone: 'warning' });
+    },
+    [activeProjectId, showToast],
+  );
+
+  const handleTimelineDocChange = useCallback(
+    (nextDoc: TimelineDocumentState) => {
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.id === activeProjectId
+            ? { ...p, timelineDoc: nextDoc, updatedAt: 'Just now' }
+            : p,
+        ),
+      );
+    },
+    [activeProjectId],
+  );
 
   const handleDuplicateClip = (clip: BrollClip) => {
     recordUndoSnapshot(`Duplicate "${clip.title}"`);
@@ -958,50 +1331,64 @@ export default function App() {
     (i) => i.status !== 'approved' && i.status !== 'rejected',
   );
 
-  const alertBanner =
-    !alertDismissed && systemView === 'none' && (failedJob || pendingBrandIssue) ? (
-      <div className="px-4 sm:px-6 pt-3 max-w-[1440px] mx-auto w-full">
-        <div className="sq-card bg-[#FEF6EC] dark:bg-[#241B14] border border-[#FCD5B5]/80 dark:border-[#FCD5B5]/25 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-7 w-7 items-center justify-center sq-chip bg-[#FCD5B5] text-[#141416] shrink-0">
-              <DangerTriangleIcon className="h-4 w-4" strokeWidth={1.8} />
-            </span>
-            <div className="min-w-0 text-[12px]">
-              <span className="font-semibold text-[#141416] dark:text-[#F5F5F7]">
-                {failedJob ? 'Queue needs attention:' : `${activeBrand.name} awaits approval:`}
-              </span>{' '}
-              <span className="text-[#60605E] dark:text-[#C4BEB6]">
-                {failedJob
-                  ? `${failedJob.title} failed (${failedJob.errorReason ?? 'Demo failure state'})`
-                  : `"${pendingBrandIssue?.title}" requires human sign-off.`}
-              </span>
+  const hasActiveAlert = !alertDismissed && systemView === 'none' && Boolean(failedJob || pendingBrandIssue);
+
+  useEffect(() => {
+    if (!hasActiveAlert) return;
+    const timer = window.setTimeout(() => {
+      setAlertDismissed(true);
+    }, 9000);
+    return () => window.clearTimeout(timer);
+  }, [hasActiveAlert]);
+
+  const alertToast = hasActiveAlert ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed top-[62px] sm:top-[66px] right-2.5 sm:right-4 z-50 w-[min(420px,calc(100vw-20px))] pointer-events-auto"
+    >
+      <div className="sq-card bg-[#FEF6EC]/96 dark:bg-[#241B14]/96 backdrop-blur-md border border-[#FCD5B5]/85 dark:border-[#FCD5B5]/30 px-3 py-2.5 flex items-center justify-between gap-2.5 shadow-[0_14px_38px_rgba(0,0,0,0.2)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.58)]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="inline-flex h-7 w-7 items-center justify-center sq-chip bg-[#FCD5B5] text-[#141416] shrink-0">
+            <DangerTriangleIcon className="h-4 w-4" strokeWidth={1.8} />
+          </span>
+          <div className="min-w-0 text-[11.5px] leading-snug">
+            <div className="font-semibold text-[#141416] dark:text-[#F5F5F7] truncate">
+              {failedJob ? 'Queue needs attention' : `${activeBrand.name} awaits approval`}
+            </div>
+            <div className="text-[#60605E] dark:text-[#C4BEB6] line-clamp-1">
+              {failedJob
+                ? `${failedJob.title} failed (${failedJob.errorReason ?? 'Demo failure state'})`
+                : `"${pendingBrandIssue?.title}" requires human sign-off.`}
             </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Button
-              size="sm"
-              variant="soft"
-              onClick={() => {
-                setInvalidRoute(null);
-                setSystemView('none');
-                if (failedJob) {
-                  setPrimary('media');
-                  setMediaTab('download');
-                } else {
-                  setPrimary('library');
-                  setLibraryTab('brand');
-                }
-              }}
-            >
-              {failedJob ? 'Inspect Queue' : 'Review Brand'}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setAlertDismissed(true)}>
-              Dismiss
-            </Button>
-          </div>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <Button
+            size="sm"
+            variant="soft"
+            onClick={() => {
+              setAlertDismissed(true);
+              setInvalidRoute(null);
+              setSystemView('none');
+              if (failedJob) {
+                setPrimary('media');
+                setMediaTab('download');
+              } else {
+                setPrimary('library');
+                setLibraryTab('brand');
+              }
+            }}
+          >
+            {failedJob ? 'Inspect' : 'Review'}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setAlertDismissed(true)}>
+            Dismiss
+          </Button>
         </div>
       </div>
-    ) : null;
+    </div>
+  ) : null;
 
   const activeSecondary =
     systemView !== 'none'
@@ -1094,6 +1481,14 @@ export default function App() {
           onDuplicateClip={handleDuplicateClip}
           onAttachToEditor={handleAttachMediaToEditor}
           onAttachManyToEditor={handleAttachManyToEditor}
+          onUploadFiles={(files) => void handleUploadFiles(files)}
+          uploadBusy={uploadBusy}
+          cloudMap={cloudMap}
+          onCloudMapChange={setCloudMap}
+          clipEdits={clipEdits}
+          onClipEditsChange={setClipEdits}
+          bookmarksByClip={bookmarksByClip}
+          onBookmarksByClipChange={setBookmarksByClip}
           shortcutsDisabled={anyOverlayOpen}
           onToast={showToast}
         />
@@ -1171,6 +1566,18 @@ export default function App() {
             ...prev,
           ]);
         }}
+        timelineSettingsOpen={timelineSettingsOpen}
+        onTimelineSettingsOpenChange={setTimelineSettingsOpen}
+        timelineExportOpen={timelineExportOpen}
+        onTimelineExportOpenChange={setTimelineExportOpen}
+        timelineSaveTrigger={timelineSaveTrigger}
+        onTimelineMetaChange={handleTimelineMetaChange}
+        onOpenExportTab={() => setEditorTab('export')}
+        projectId={activeProject.id}
+        initialTimelineDoc={activeProject.timelineDoc}
+        onTimelineDocChange={handleTimelineDocChange}
+        onUploadFiles={(files) => void handleUploadFiles(files)}
+        uploadBusy={uploadBusy}
         onToast={showToast}
       />
     );
@@ -1205,7 +1612,7 @@ export default function App() {
         }
         onClearNotifications={() => setNotifications([])}
         onSelectNotification={handleSelectNotification}
-        alertBanner={alertBanner}
+        alertBanner={null}
         onPrimaryChange={(next) => {
           setInvalidRoute(null);
           setPrimary(next);
@@ -1229,6 +1636,23 @@ export default function App() {
         onToggleTheme={handleToggleTheme}
         onOpenTasks={() => setTasksOpen(true)}
         onOpenAi={() => setAiOpen(true)}
+        timelineTitle={timelineMeta.name}
+        timelineSaveStatus={timelineMeta.saveStatus}
+        timelineLastSavedLabel={timelineMeta.lastSavedLabel}
+        onSaveTimeline={() => setTimelineSaveTrigger((n) => n + 1)}
+        onOpenTimelineSettings={() => setTimelineSettingsOpen(true)}
+        onOpenTimelineExport={() => setTimelineExportOpen(true)}
+        projectSwitcher={
+          <ProjectSwitcher
+            projects={projects}
+            activeProjectId={activeProject.id}
+            onSelectProject={handleSelectProject}
+            onCreateProject={handleCreateProject}
+            onRenameProject={handleRenameProject}
+            onDuplicateProject={handleDuplicateProject}
+            onDeleteProject={handleDeleteProject}
+          />
+        }
       >
         <MuseErrorBoundary
           key={systemView !== 'none' ? `sys-${systemView}` : `${primary}-${activeSecondary}`}
@@ -1309,6 +1733,8 @@ export default function App() {
       />
 
       <MuseShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+      {alertToast}
 
       {toast && (
         <div

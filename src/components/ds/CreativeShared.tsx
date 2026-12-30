@@ -222,7 +222,7 @@ export function GradientEditorUI({
                 onClick={() => update({ from: hex })}
                 style={{ backgroundColor: hex }}
                 className={`h-7 w-7 sq-mini border border-black/10 cursor-pointer flex items-center justify-center ${
-                  spec.from === hex ? 'ring-2 ring-[#141416] dark:ring-white' : ''
+                  spec.from === hex ? 'ring-2 ring-inset ring-[#141416] dark:ring-white' : ''
                 }`}
               >
                 {spec.from === hex && <CheckIcon className="h-3 w-3 text-[#141416]" />}
@@ -242,7 +242,7 @@ export function GradientEditorUI({
                 onClick={() => update({ to: hex })}
                 style={{ backgroundColor: hex }}
                 className={`h-7 w-7 sq-mini border border-black/10 cursor-pointer flex items-center justify-center ${
-                  spec.to === hex ? 'ring-2 ring-[#141416] dark:ring-white' : ''
+                  spec.to === hex ? 'ring-2 ring-inset ring-[#141416] dark:ring-white' : ''
                 }`}
               >
                 {spec.to === hex && <CheckIcon className="h-3 w-3 text-[#141416]" />}
@@ -381,7 +381,7 @@ export function DesignPatternPreview({
       onClick={onSelect}
       className={`w-full text-left sq-card surface-card bg-white dark:bg-[#141418] p-2.5 space-y-2 transition ${
         onSelect ? 'cursor-pointer' : 'cursor-default'
-      } ${selected ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''}`}
+      } ${selected ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''}`}
     >
       <div
         style={styleMap[kind]}

@@ -8,9 +8,12 @@ import {
   SkipPreviousIcon,
 } from '@solar-icons/react/bold';
 import {
+  CloudCheckIcon,
+  CloudCrossIcon,
   CopyIcon,
   DownloadMinimalisticIcon,
   MenuDotsIcon,
+  Pen2Icon,
   ScissorsIcon,
   SubtitlesIcon,
   TrashBinMinimalisticIcon,
@@ -37,6 +40,11 @@ export interface MediaItemData {
   status?: { label: string; tone: BadgeTone };
   favorite?: boolean;
   tags?: string[];
+  description?: string;
+  sourceName?: string;
+  sourceDomain?: string;
+  sourceColor?: string;
+  cloudSaved?: boolean;
 }
 
 /* --------------------------------------------------------------------------
@@ -65,7 +73,7 @@ export function MediaThumbnail({
   return (
     <div
       className={`relative w-full ${aspect} sq-media surface-media overflow-hidden bg-[#EBEBE8] dark:bg-[#1B1B22] ${
-        selected ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE] ring-offset-2 ring-offset-[#F4F4F2] dark:ring-offset-[#0D0D11]' : ''
+        selected ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''
       } ${className}`}
     >
       {preview ? (
@@ -76,7 +84,7 @@ export function MediaThumbnail({
           alt={alt}
           referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
-          className="h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03]"
+          className="card-lift-img h-full w-full object-cover"
         />
       ) : (
         <div className="h-full w-full flex items-center justify-center bg-[#ECECE8] dark:bg-[#1D1D25] text-[11px] font-medium text-[#60605E] dark:text-[#9898A3] px-2 text-center">
@@ -84,12 +92,18 @@ export function MediaThumbnail({
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 via-black/15 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
 
       {hoverPlay && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-          <span className="inline-flex h-9 w-9 items-center justify-center sq-round bg-white/95 text-[#121214] shadow-md">
-            <PlayIcon className="h-3.5 w-3.5 translate-x-[0.5px]" />
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-black/22">
+          <span className="relative inline-flex items-center justify-center">
+            <span
+              aria-hidden="true"
+              className="ds-play-ring-pulse absolute inset-0 rounded-full bg-[#F7C6EE]/65"
+            />
+            <span className="ds-play-preview-btn relative inline-flex h-10 w-10 items-center justify-center sq-round bg-white/95 backdrop-blur-md text-[#111115] shadow-[0_8px_24px_rgba(0,0,0,0.42)] ring-1 ring-inset ring-black/10">
+              <PlayIcon className="h-4 w-4 translate-x-[1px]" />
+            </span>
           </span>
         </div>
       )}
@@ -133,23 +147,34 @@ export function MediaCard({
   item,
   selected = false,
   selectable = false,
+  aspectClass = 'aspect-[16/9]',
   onSelect,
   onToggleFavorite,
+  onToggleCloud,
+  onEdit,
   onAction,
 }: {
   item: MediaItemData;
   selected?: boolean;
   selectable?: boolean;
+  aspectClass?: string;
   onSelect?: (item: MediaItemData) => void;
   onToggleFavorite?: (id: string) => void;
+  onToggleCloud?: (id: string) => void;
+  onEdit?: (item: MediaItemData) => void;
   onAction?: (action: string, item: MediaItemData) => void;
 }) {
   const menuItems: MenuAction[] = [
     { id: 'preview', label: 'Play in Player', icon: <PlayIcon className="h-3.5 w-3.5" />, onSelect: () => onAction?.('preview', item) },
+    { id: 'details', label: 'View Details', onSelect: () => onAction?.('details', item) },
+    { id: 'edit', label: 'Edit Clip Info', icon: <Pen2Icon className="h-3.5 w-3.5" />, onSelect: () => onEdit?.(item) },
     { id: 'dup', label: 'Duplicate clip', icon: <CopyIcon className="h-3.5 w-3.5" />, onSelect: () => onAction?.('duplicate', item) },
     { id: 'dl', label: 'Queue Download', icon: <DownloadMinimalisticIcon className="h-3.5 w-3.5" />, onSelect: () => onAction?.('download', item) },
     { id: 'del', label: 'Remove', icon: <TrashBinMinimalisticIcon className="h-3.5 w-3.5" />, danger: true, dividerBefore: true, onSelect: () => onAction?.('remove', item) },
   ];
+
+  const sourceLetter = (item.sourceName ?? item.sourceDomain ?? 'M').slice(0, 1).toUpperCase();
+  const isCloudSaved = item.cloudSaved ?? true;
 
   return (
     <ContextMenu items={menuItems}>
@@ -165,13 +190,14 @@ export function MediaCard({
               onSelect?.(item);
             }
           }}
-          className="relative cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7C6EE] sq-media"
+          className="card-lift relative cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F7C6EE] sq-media"
         >
           <MediaThumbnail
             src={item.src}
             preview={item.preview}
             alt={item.title}
             duration={item.duration}
+            aspect={aspectClass}
             selected={selected}
           />
 
@@ -195,7 +221,7 @@ export function MediaCard({
                 onToggleFavorite(item.id);
               }}
               aria-label={item.favorite ? `Unfavorite ${item.title}` : `Favorite ${item.title}`}
-              className={`absolute top-2 right-2 inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center sq-round cursor-pointer transition-colors ${
+              className={`absolute top-2 right-2 inline-flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center sq-round cursor-pointer transition-colors ${
                 item.favorite
                   ? 'btn-tactile-pink bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
                   : 'bg-white/90 dark:bg-[#141418]/85 text-[#161618] dark:text-[#F5F5F7] hover:bg-white dark:hover:bg-[#1E1E26]'
@@ -221,16 +247,74 @@ export function MediaCard({
                     <button
                       type="button"
                       aria-label={`Actions for ${item.title}`}
-                      className="inline-flex h-7 w-7 items-center justify-center sq-control text-[#60605E] dark:text-[#9898A3] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] hover:text-[#141416] dark:hover:text-[#F5F5F7] cursor-pointer"
+                      className="inline-flex h-6 w-6 items-center justify-center sq-control text-[#60605E] dark:text-[#9898A3] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] hover:text-[#141416] dark:hover:text-[#F5F5F7] cursor-pointer"
                     >
-                      <MenuDotsIcon className="h-4 w-4" strokeWidth={1.8} />
+                      <MenuDotsIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
                     </button>
                   }
                 />
               )}
             </div>
           </div>
+
           <MediaMetadata items={[item.resolution, item.fileSize, item.recorded]} />
+
+          {/* Source favicon, Cloud save status & Edit button */}
+          {(item.sourceName || item.sourceDomain || onToggleCloud || onEdit) && (
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span
+                  style={{ backgroundColor: item.sourceColor ?? '#F7C6EE' }}
+                  aria-hidden="true"
+                  className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] text-[9px] font-bold text-[#141416] shrink-0"
+                >
+                  {sourceLetter}
+                </span>
+                <span className="text-[11px] text-[#60605E] dark:text-[#9898A3] truncate">
+                  {item.sourceDomain ?? item.sourceName ?? 'studio.local'}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleCloud?.(item.id);
+                  }}
+                  title={isCloudSaved ? 'Saved in Cloud (click to toggle)' : 'Local only (click to save in Cloud)'}
+                  aria-label={isCloudSaved ? 'Saved in Cloud' : 'Not saved in Cloud'}
+                  className={`inline-flex items-center gap-1 h-5.5 px-1.5 sq-chip text-[10px] font-medium transition-colors cursor-pointer ring-1 ring-inset ${
+                    isCloudSaved
+                      ? 'bg-[#BDE7C8]/35 text-[#185832] ring-[#72B886]/30 dark:bg-[#BDE7C8]/12 dark:text-[#BDE7C8] dark:ring-[#BDE7C8]/22'
+                      : 'bg-black/[0.04] text-[#60605E] ring-black/[0.06] dark:bg-white/[0.05] dark:text-[#9393A0] dark:ring-white/[0.08] hover:text-[#141416] dark:hover:text-white'
+                  }`}
+                >
+                  {isCloudSaved ? (
+                    <CloudCheckIcon className="h-3 w-3" strokeWidth={1.9} />
+                  ) : (
+                    <CloudCrossIcon className="h-3 w-3" strokeWidth={1.9} />
+                  )}
+                  <span className="hidden sm:inline">{isCloudSaved ? 'Cloud' : 'Local'}</span>
+                </button>
+
+                {onEdit && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit(item);
+                    }}
+                    title="Edit clip info"
+                    aria-label={`Edit ${item.title}`}
+                    className="inline-flex h-5.5 w-5.5 items-center justify-center sq-chip bg-black/[0.06] dark:bg-white/[0.07] text-[#60605E] dark:text-[#A4A4B0] hover:bg-[#F9B4ED] hover:text-[#160C15] dark:hover:bg-[#F7C6EE] dark:hover:text-[#160C15] cursor-pointer transition-colors"
+                  >
+                    <Pen2Icon className="h-3 w-3" strokeWidth={1.8} />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </article>
     </ContextMenu>
@@ -244,27 +328,42 @@ export function MediaGrid({
   items,
   selectedIds = [],
   selectable = false,
+  aspectClass = 'aspect-[16/9]',
+  columnsClassName,
   onSelect,
   onToggleFavorite,
+  onToggleCloud,
+  onEdit,
   onAction,
 }: {
   items: MediaItemData[];
   selectedIds?: string[];
   selectable?: boolean;
+  aspectClass?: string;
+  columnsClassName?: string;
   onSelect?: (item: MediaItemData) => void;
   onToggleFavorite?: (id: string) => void;
+  onToggleCloud?: (id: string) => void;
+  onEdit?: (item: MediaItemData) => void;
   onAction?: (action: string, item: MediaItemData) => void;
 }) {
+  const defaultCols =
+    aspectClass === 'aspect-[9/16]'
+      ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 w-full">
+    <div className={`grid ${columnsClassName ?? defaultCols} gap-3.5 w-full`}>
       {items.map((item) => (
         <MediaCard
           key={item.id}
           item={item}
           selected={selectedIds.includes(item.id)}
           selectable={selectable}
+          aspectClass={aspectClass}
           onSelect={onSelect}
           onToggleFavorite={onToggleFavorite}
+          onToggleCloud={onToggleCloud}
+          onEdit={onEdit}
           onAction={onAction}
         />
       ))}
@@ -277,20 +376,28 @@ export function MediaList({
   selectedIds = [],
   onSelect,
   onToggleFavorite,
+  onToggleCloud,
+  onEdit,
   onAction,
 }: {
   items: MediaItemData[];
   selectedIds?: string[];
   onSelect?: (item: MediaItemData) => void;
   onToggleFavorite?: (id: string) => void;
+  onToggleCloud?: (id: string) => void;
+  onEdit?: (item: MediaItemData) => void;
   onAction?: (action: string, item: MediaItemData) => void;
 }) {
   return (
-    <div className="w-full sq-card surface-card bg-white dark:bg-[#141418] p-1.5 space-y-1">
+    <div className="w-full sq-block surface-block p-1.5 space-y-1">
       {items.map((item) => {
         const active = selectedIds.includes(item.id);
+        const isCloudSaved = item.cloudSaved ?? true;
+        const sourceLetter = (item.sourceName ?? item.sourceDomain ?? 'M').slice(0, 1).toUpperCase();
         const menuItems: MenuAction[] = [
           { id: 'preview', label: 'Play in Player', icon: <PlayIcon className="h-3.5 w-3.5" />, onSelect: () => onAction?.('preview', item) },
+          { id: 'details', label: 'View Details', onSelect: () => onAction?.('details', item) },
+          { id: 'edit', label: 'Edit Clip Info', icon: <Pen2Icon className="h-3.5 w-3.5" />, onSelect: () => onEdit?.(item) },
           { id: 'dup', label: 'Duplicate clip', icon: <CopyIcon className="h-3.5 w-3.5" />, onSelect: () => onAction?.('duplicate', item) },
           { id: 'dl', label: 'Queue Download', icon: <DownloadMinimalisticIcon className="h-3.5 w-3.5" />, onSelect: () => onAction?.('download', item) },
           { id: 'del', label: 'Remove', icon: <TrashBinMinimalisticIcon className="h-3.5 w-3.5" />, danger: true, dividerBefore: true, onSelect: () => onAction?.('remove', item) },
@@ -298,10 +405,10 @@ export function MediaList({
         return (
           <div
             key={item.id}
-            className={`w-full flex items-center gap-2.5 sq-in-card-sm p-2 transition-colors ${
+            className={`group card-lift-subtle w-full flex items-center gap-2.5 sq-in-card-sm p-2 transition-colors ${
               active
-                ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
-                : 'hover:bg-[#F4F4F2] dark:hover:bg-[#1E1E25]'
+                ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
+                : 'hover:bg-[#F7F7F4] dark:hover:bg-[#181820]'
             }`}
           >
             <button
@@ -313,13 +420,51 @@ export function MediaList({
               <div className="w-16 shrink-0">
                 <MediaThumbnail src={item.src} preview={item.preview} alt={item.title} aspect="aspect-[4/3]" hoverPlay={false} />
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="text-[13px] font-semibold text-[#141416] dark:text-[#F5F5F7] truncate">{item.title}</div>
                 <MediaMetadata items={[item.duration, item.resolution, item.fileSize]} />
+                {(item.sourceName || item.sourceDomain) && (
+                  <div className="flex items-center gap-1.5 text-[10.5px] text-[#60605E] dark:text-[#9898A3]">
+                    <span
+                      style={{ backgroundColor: item.sourceColor ?? '#F7C6EE' }}
+                      aria-hidden="true"
+                      className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-[3px] text-[8px] font-bold text-[#141416] shrink-0"
+                    >
+                      {sourceLetter}
+                    </span>
+                    <span className="truncate">{item.sourceDomain ?? item.sourceName}</span>
+                  </div>
+                )}
               </div>
             </button>
             <div className="flex items-center gap-1.5 shrink-0">
               {item.status && <Badge tone={item.status.tone}>{item.status.label}</Badge>}
+              {onToggleCloud && (
+                <button
+                  type="button"
+                  onClick={() => onToggleCloud(item.id)}
+                  title={isCloudSaved ? 'Saved in Cloud' : 'Local only'}
+                  aria-label={isCloudSaved ? 'Saved in Cloud' : 'Local only'}
+                  className={`inline-flex h-6 w-6 items-center justify-center sq-chip cursor-pointer transition-colors ring-1 ring-inset ${
+                    isCloudSaved
+                      ? 'bg-[#BDE7C8]/35 text-[#185832] ring-[#72B886]/30 dark:bg-[#BDE7C8]/12 dark:text-[#BDE7C8] dark:ring-[#BDE7C8]/22'
+                      : 'bg-black/[0.04] text-[#60605E] ring-black/[0.06] dark:bg-white/[0.05] dark:text-[#9393A0] dark:ring-white/[0.08]'
+                  }`}
+                >
+                  {isCloudSaved ? <CloudCheckIcon className="h-3.5 w-3.5" /> : <CloudCrossIcon className="h-3.5 w-3.5" />}
+                </button>
+              )}
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={() => onEdit(item)}
+                  title="Edit clip info"
+                  aria-label={`Edit ${item.title}`}
+                  className="inline-flex h-6 w-6 items-center justify-center sq-chip bg-black/[0.06] dark:bg-white/[0.07] text-[#60605E] dark:text-[#A4A4B0] hover:bg-[#F9B4ED] hover:text-[#160C15] dark:hover:bg-[#F7C6EE] dark:hover:text-[#160C15] cursor-pointer transition-colors"
+                >
+                  <Pen2Icon className="h-3 w-3" />
+                </button>
+              )}
               {onToggleFavorite && (
                 <button
                   type="button"
@@ -1006,7 +1151,7 @@ export function FrameViewer({
               onClick={() => onSelect(i)}
               className={`relative w-24 shrink-0 aspect-[4/3] sq-clip overflow-hidden cursor-pointer transition ${
                 active
-                  ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE] z-10'
+                  ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE] z-10'
                   : 'opacity-75 hover:opacity-100'
               }`}
             >
@@ -1103,7 +1248,7 @@ export function OriginalVsEditedPreview({
       </div>
       <div className="space-y-1.5">
         <span className="text-[11.5px] font-semibold text-[#141416] dark:text-[#F5F5F7]">Edited · {label}</span>
-        <div className="aspect-[4/3] sq-media overflow-hidden bg-[#EBEBE8] dark:bg-[#1B1B22] ring-1 ring-[#F9B4ED] dark:ring-[#F7C6EE]/60">
+        <div className="aspect-[4/3] sq-media overflow-hidden bg-[#EBEBE8] dark:bg-[#1B1B22] ring-1 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]/60">
           <img src={src} alt="Edited" referrerPolicy="no-referrer" className="h-full w-full object-cover brightness-[1.06] saturate-[1.22] contrast-[1.05]" />
         </div>
       </div>

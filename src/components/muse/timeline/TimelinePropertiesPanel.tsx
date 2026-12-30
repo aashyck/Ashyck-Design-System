@@ -65,7 +65,7 @@ function CompactStepper({
           aria-label={`Decrease ${label}`}
           disabled={disabled || value <= min}
           onClick={() => onChange(clamp(value - step))}
-          className="h-full w-6 shrink-0 flex items-center justify-center text-[13px] font-semibold text-[#60605E] dark:text-[#A4A4B0] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] disabled:opacity-35 cursor-pointer"
+          className="h-full w-7 sm:w-6 shrink-0 flex items-center justify-center text-[13px] font-semibold text-[#60605E] dark:text-[#A4A4B0] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] disabled:opacity-35 cursor-pointer"
         >
           −
         </button>
@@ -96,7 +96,7 @@ function CompactStepper({
           aria-label={`Increase ${label}`}
           disabled={disabled || value >= max}
           onClick={() => onChange(clamp(value + step))}
-          className="h-full w-6 shrink-0 flex items-center justify-center text-[13px] font-semibold text-[#60605E] dark:text-[#A4A4B0] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] disabled:opacity-35 cursor-pointer"
+          className="h-full w-7 sm:w-6 shrink-0 flex items-center justify-center text-[13px] font-semibold text-[#60605E] dark:text-[#A4A4B0] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] disabled:opacity-35 cursor-pointer"
         >
           +
         </button>

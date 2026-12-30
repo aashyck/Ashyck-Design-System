@@ -156,7 +156,7 @@ export function CollectionsView({
         {isCreating && (
           <form
             onSubmit={handleCreateSubmit}
-            className="sq-block surface-block ring-2 ring-[#F7C6EE]/75 p-4 sm:p-5 flex flex-wrap items-center gap-3"
+            className="sq-block surface-block ring-2 ring-inset ring-[#F7C6EE]/75 p-4 sm:p-5 flex flex-wrap items-center gap-3"
           >
             <input
               type="text"

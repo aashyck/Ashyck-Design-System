@@ -98,7 +98,7 @@ export function Modal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`relative z-10 w-full ${maxW} max-h-[90dvh] overflow-y-auto scroll-adaptive sq-block max-sm:rounded-b-none surface-block bg-white dark:bg-[#141418] p-5 sm:p-6 safe-pb-nav sm:pb-6 space-y-4 shadow-[0_20px_50px_rgba(0,0,0,0.16)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.65)] outline-none`}
+        className={`relative z-10 w-full ${maxW} max-h-[90dvh] overflow-y-auto scroll-adaptive sq-block max-sm:rounded-b-none surface-block bg-white dark:bg-[#121217] p-5 sm:p-6 safe-pb-nav sm:pb-6 space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.18)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.72)] outline-none`}
       >
         <div className="mx-auto sm:hidden h-1 w-10 rounded-full bg-[#DADAD4] dark:bg-[#2F2F39]" aria-hidden="true" />
         <div className="flex items-start justify-between gap-3">
@@ -294,7 +294,7 @@ export function DropdownMenu({
         <div
           role="menu"
           onClick={(e) => e.stopPropagation()}
-          className={`absolute top-full mt-1.5 z-40 min-w-[204px] max-w-[calc(100vw-24px)] sq-card surface-card bg-white dark:bg-[#18181F] p-1.5 space-y-0.5 shadow-[0_8px_24px_rgba(20,20,22,0.09)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.48)] ${
+          className={`absolute top-full mt-1.5 z-40 min-w-[208px] max-w-[calc(100vw-24px)] sq-card surface-card bg-white/98 dark:bg-[#16161D]/98 backdrop-blur-md p-1.5 space-y-0.5 shadow-[0_12px_32px_rgba(20,20,22,0.12)] dark:shadow-[0_18px_44px_rgba(0,0,0,0.62)] ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
@@ -547,7 +547,7 @@ export function CommandPalette({
                   onClick={() => execute(cmd)}
                   className={`w-full flex items-center justify-between gap-3 sq-in-block-md px-3 py-2 text-left text-[13px] cursor-pointer transition-colors ${
                     isActive
-                      ? 'bg-[#FDF0FA] dark:bg-[#231B24] text-[#141416] dark:text-[#F5F5F7] ring-1 ring-[#F9B4ED]/80 dark:ring-[#F7C6EE]/40'
+                      ? 'bg-[#FDF0FA] dark:bg-[#231B24] text-[#141416] dark:text-[#F5F5F7] ring-1 ring-inset ring-[#F9B4ED]/80 dark:ring-[#F7C6EE]/40'
                       : 'text-[#141416] dark:text-[#E8E8EE] hover:bg-[#F2F2EF] dark:hover:bg-[#22222B]'
                   }`}
                 >
@@ -805,7 +805,7 @@ export function NotificationCenter({
       </button>
 
       {open && (
-        <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:top-full sm:right-0 top-auto bottom-[calc(var(--mobile-nav-height)+var(--safe-bottom)+12px)] sm:bottom-auto mt-2 z-50 sm:w-[340px] sq-card surface-card bg-white dark:bg-[#18181F] p-3 space-y-2 shadow-[0_12px_32px_rgba(20,20,22,0.14)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.55)]">
+        <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:top-full sm:right-0 top-auto bottom-[calc(var(--mobile-nav-height)+var(--safe-bottom)+12px)] sm:bottom-auto mt-2 z-50 sm:w-[348px] sq-card surface-card bg-white/98 dark:bg-[#16161D]/98 backdrop-blur-md p-3 space-y-2 shadow-[0_16px_42px_rgba(20,20,22,0.14)] dark:shadow-[0_22px_54px_rgba(0,0,0,0.68)]">
           <div className="flex items-center justify-between px-1 pb-2 surface-divider-b">
             <span className="font-display text-[13.5px] font-semibold text-[#141416] dark:text-[#F5F5F7]">
               Notifications ({items.length})

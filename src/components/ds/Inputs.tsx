@@ -49,12 +49,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
         id={inputId}
         disabled={disabled}
         aria-invalid={Boolean(error) || undefined}
-        className={`w-full outline-none transition-shadow duration-150 placeholder:text-[#78756E] dark:placeholder:text-[#8E8E9B] ${INPUT_SIZE[controlSize]} ${
+        className={`w-full outline-none transition-all duration-150 placeholder:text-[#78756E] dark:placeholder:text-[#7E7E8B] ${INPUT_SIZE[controlSize]} ${
           disabled
             ? 'bg-[#E7E7E3] dark:bg-[#1B1B22] text-[#78756E] dark:text-[#6E6E7A] cursor-not-allowed'
             : error
-              ? 'bg-white dark:bg-[#141418] text-[#141416] dark:text-[#F5F5F7] ring-1.5 ring-[#C9443C] dark:ring-[#F28B82] focus:ring-2'
-              : 'surface-card bg-white dark:bg-[#141418] text-[#141416] dark:text-[#F5F5F7] focus:ring-2 focus:ring-[#F9B4ED] dark:focus:ring-[#F7C6EE]'
+              ? 'bg-white dark:bg-[#0D0D12] text-[#141416] dark:text-[#F5F5F7] ring-1 ring-inset ring-[#C9443C] dark:ring-[#F28B82] focus:ring-2 focus:ring-inset'
+              : 'input-recessed focus:ring-2 focus:ring-inset focus:ring-[#E16DCE]/70 dark:focus:ring-[#F7C6EE]/80'
         }`}
         {...rest}
       />
@@ -100,12 +100,12 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(fun
         rows={rows}
         disabled={disabled}
         aria-invalid={Boolean(error) || undefined}
-        className={`w-full resize-y sq-composer px-3 py-2.5 text-[16px] sm:text-[13px] leading-[1.45] outline-none transition-shadow duration-150 placeholder:text-[#78756E] dark:placeholder:text-[#8E8E9B] ${
+        className={`w-full resize-y sq-composer px-3 py-2.5 text-[16px] sm:text-[13px] leading-[1.45] outline-none transition-all duration-150 placeholder:text-[#78756E] dark:placeholder:text-[#7E7E8B] ${
           disabled
             ? 'bg-[#E7E7E3] dark:bg-[#1B1B22] text-[#78756E] dark:text-[#6E6E7A] cursor-not-allowed'
             : error
-              ? 'bg-white dark:bg-[#141418] text-[#141416] dark:text-[#F5F5F7] ring-1.5 ring-[#C9443C] dark:ring-[#F28B82]'
-              : 'surface-card bg-white dark:bg-[#141418] text-[#141416] dark:text-[#F5F5F7] focus:ring-2 focus:ring-[#F9B4ED] dark:focus:ring-[#F7C6EE]'
+              ? 'bg-white dark:bg-[#0D0D12] text-[#141416] dark:text-[#F5F5F7] ring-1 ring-inset ring-[#C9443C] dark:ring-[#F28B82]'
+              : 'input-recessed focus:ring-2 focus:ring-inset focus:ring-[#E16DCE]/70 dark:focus:ring-[#F7C6EE]/80'
         }`}
         {...rest}
       />
@@ -147,7 +147,7 @@ export function SearchInput({
       className={`flex w-full items-center gap-2 transition-shadow duration-150 ${INPUT_SIZE[controlSize]} ${
         disabled
           ? 'bg-[#E7E7E3] dark:bg-[#1B1B22] opacity-70 cursor-not-allowed'
-          : 'surface-card bg-white dark:bg-[#141418] focus-within:ring-2 focus-within:ring-[#F9B4ED] dark:focus-within:ring-[#F7C6EE]'
+          : 'input-recessed focus-within:ring-2 focus-within:ring-inset focus-within:ring-[#E16DCE]/70 dark:focus-within:ring-[#F7C6EE]/80'
       } ${className}`}
     >
       <MagnifierIcon className="h-4 w-4 text-[#60605E] dark:text-[#9898A3] shrink-0" />
@@ -189,6 +189,7 @@ export interface SelectProps<T extends string = string> {
   onChange: (value: T) => void;
   placeholder?: string;
   label?: string;
+  variant?: 'default' | 'recessed';
   disabled?: boolean;
   className?: string;
 }
@@ -199,6 +200,7 @@ export function Select<T extends string = string>({
   onChange,
   placeholder = 'Select an option',
   label,
+  variant = 'default',
   disabled = false,
   className = '',
 }: SelectProps<T>) {
@@ -222,10 +224,20 @@ export function Select<T extends string = string>({
     };
   }, [open]);
 
+  const isRecessed = variant === 'recessed';
+
   return (
-    <div ref={rootRef} className={`relative flex flex-col gap-1.5 w-full ${className}`}>
+    <div ref={rootRef} className={`relative flex flex-col ${isRecessed ? 'gap-2' : 'gap-1.5'} w-full ${className}`}>
       {label && (
-        <span className="text-[12px] font-medium text-[#141416] dark:text-[#E8E8EE]">{label}</span>
+        <span
+          className={`block leading-none ${
+            isRecessed
+              ? 'text-[12px] font-semibold tracking-[-0.005em] text-[#141416] dark:text-[#E8E8EE] pl-0.5'
+              : 'text-[12px] font-medium text-[#141416] dark:text-[#E8E8EE]'
+          }`}
+        >
+          {label}
+        </span>
       )}
       <button
         type="button"
@@ -233,27 +245,31 @@ export function Select<T extends string = string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`w-full flex items-center justify-between gap-2 sq-control min-h-[44px] sm:min-h-0 px-3 py-2 text-[15px] sm:text-[13px] text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F9B4ED] dark:focus-visible:ring-[#F7C6EE] disabled:opacity-45 disabled:cursor-not-allowed ${
+        className={`w-full flex items-center justify-between gap-2.5 sq-control text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E16DCE]/70 dark:focus-visible:ring-[#F7C6EE]/80 disabled:opacity-45 disabled:cursor-not-allowed ${
+          isRecessed
+            ? 'min-h-[42px] px-3.5 py-2.5 text-[14px] sm:text-[13px] font-medium'
+            : 'min-h-[44px] sm:min-h-0 px-3 py-2 text-[15px] sm:text-[13px]'
+        } ${
           disabled
             ? 'bg-[#E7E7E3] dark:bg-[#1B1B22] text-[#78756E]'
-            : 'surface-card bg-white dark:bg-[#141418] text-[#141416] dark:text-[#F5F5F7] hover:bg-[#FAF9F7] dark:hover:bg-[#1A1A21]'
+            : `input-recessed ${open ? 'ring-2 ring-inset ring-[#E16DCE]/70 dark:ring-[#F7C6EE]/80' : ''}`
         }`}
       >
         <span className={`truncate ${selected ? '' : 'text-[#78756E] dark:text-[#8E8E9B]'}`}>
           {selected ? selected.label : placeholder}
         </span>
         <AltArrowDownIcon
-          className={`h-4 w-4 text-[#60605E] dark:text-[#9898A3] shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180' : ''
-          }`}
-          strokeWidth={1.8}
+          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+            isRecessed ? 'text-[#3A3A38] dark:text-[#C8C8D4]' : 'text-[#60605E] dark:text-[#9898A3]'
+          } ${open ? 'rotate-180' : ''}`}
+          strokeWidth={isRecessed ? 2.1 : 1.8}
         />
       </button>
 
       {open && (
         <ul
           role="listbox"
-          className="absolute top-full left-0 right-0 mt-1.5 z-40 sq-card surface-card bg-white dark:bg-[#18181F] p-1.5 space-y-0.5 max-h-[220px] overflow-y-auto scroll-adaptive shadow-[0_8px_24px_rgba(20,20,22,0.08)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.45)]"
+          className="absolute top-full left-0 right-0 mt-1.5 z-40 sq-card surface-card bg-white/98 dark:bg-[#16161D]/98 backdrop-blur-md p-1.5 space-y-0.5 max-h-[220px] overflow-y-auto scroll-adaptive shadow-[0_12px_32px_rgba(20,20,22,0.12)] dark:shadow-[0_18px_44px_rgba(0,0,0,0.62)]"
         >
           {options.map((opt) => {
             const isSel = opt.value === value;
@@ -348,7 +364,7 @@ export function Combobox<T extends string = string>({
       )}
       <div
         className={`flex items-center gap-2 sq-control surface-card bg-white dark:bg-[#141418] px-3 py-2 text-[13px] ${
-          open ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''
+          open ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''
         }`}
       >
         <MagnifierIcon className="h-3.5 w-3.5 text-[#60605E] dark:text-[#9898A3] shrink-0" />
@@ -836,7 +852,7 @@ export function ColorPicker({
               aria-label={`Select ${s.name}`}
               style={{ backgroundColor: s.hex }}
               className={`h-7 w-7 sq-swatch border border-black/10 dark:border-white/15 cursor-pointer transition-transform active:scale-90 ${
-                active ? 'ring-2 ring-[#141416] dark:ring-[#F5F5F7] ring-offset-2 ring-offset-[#F4F4F2] dark:ring-offset-[#0D0D11]' : ''
+                active ? 'ring-2 ring-inset ring-[#141416] dark:ring-[#F5F5F7]' : ''
               }`}
             />
           );

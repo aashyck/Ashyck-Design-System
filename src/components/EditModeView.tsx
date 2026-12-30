@@ -653,7 +653,7 @@ export function EditModeView({ onToast, activeStyle }: EditModeViewProps) {
                     }}
                     className={`absolute top-0.5 bottom-0.5 sq-clip px-1.5 text-[10.5px] font-semibold truncate text-left hover:brightness-[0.96] active:scale-[0.98] transition-[filter,transform] duration-100 cursor-pointer border border-black/[0.06] dark:border-transparent ${
                       isSelected
-                        ? 'z-10 ring-[1.5px] ring-[#141416]/55 dark:ring-[#F5F5F7]/85 ring-offset-1 ring-offset-white dark:ring-offset-[#141418]'
+                        ? 'z-10 ring-[1.5px] ring-inset ring-[#141416]/55 dark:ring-[#F5F5F7]/85'
                         : ''
                     }`}
                     style={{

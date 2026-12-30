@@ -133,7 +133,7 @@ export function TabItem({
       aria-selected={active}
       disabled={disabled}
       onClick={onClick}
-      className={`h-full inline-flex items-center justify-center gap-1.5 sq-tab whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141416]/30 dark:focus-visible:ring-[#F7C6EE]/60 disabled:opacity-40 disabled:cursor-not-allowed ${
+      className={`h-full inline-flex items-center justify-center gap-1.5 sq-tab whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F7C6EE]/60 disabled:opacity-40 disabled:cursor-not-allowed ${
         size === 'sm' ? 'px-3.5 text-[12px]' : 'px-4.5 text-[13px]'
       } ${
         active
@@ -193,8 +193,8 @@ export function Tabs<T extends string = string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 sq-track surface-track bg-[#ECECE8] dark:bg-[#09090C] p-[3px] ${
-        size === 'sm' ? 'h-[40px] sm:h-[36px]' : 'h-[44px] sm:h-[42px]'
+      className={`inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-0.5 sq-track surface-track bg-[#ECECE7] dark:bg-[#09090C] p-[3px] ${
+        size === 'sm' ? 'h-[38px] sm:h-[34px]' : 'h-[42px] sm:h-[38px]'
       } ${className}`}
     >
       {items.map((item) => (

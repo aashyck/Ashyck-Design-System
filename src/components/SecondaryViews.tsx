@@ -46,7 +46,7 @@ export function ProjectsView({ activeTitle, onOpenProject, onToast }: ProjectsVi
                 type="button"
                 onClick={() => onOpenProject(project.title)}
                 className={`group text-left sq-block surface-block p-3 transition-[background-color,transform] duration-150 hover:bg-[#F9F9F7] dark:hover:bg-[#1B1B22] active:scale-[0.98] cursor-pointer ${
-                  isCurrent ? 'ring-2 ring-[#F7C6EE]' : ''
+                  isCurrent ? 'ring-2 ring-inset ring-[#F7C6EE]' : ''
                 }`}
               >
                 <div className="relative aspect-[3/4] w-full sq-in-block-md overflow-hidden bg-[#EBEBE8] dark:bg-[#1D1D24]">
@@ -101,7 +101,7 @@ export function StylesView({ selectedStyle, onSelectStyle }: StylesViewProps) {
                 key={preset.id}
                 className={`p-5 flex flex-col justify-between transition-colors duration-150 ${
                   active
-                    ? 'sq-inspector surface-inspector ring-2 ring-[#F7C6EE] text-[#161618] dark:text-[#F5F5F7]'
+                    ? 'sq-inspector surface-inspector ring-2 ring-inset ring-[#F7C6EE] text-[#161618] dark:text-[#F5F5F7]'
                     : 'sq-block surface-block text-[#161618] dark:text-[#F5F5F7]'
                 }`}
               >

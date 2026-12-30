@@ -277,7 +277,7 @@ export function ReferenceList({
             key={item.id}
             className={`flex items-center gap-3 sq-in-card-sm px-2.5 py-2 min-h-[56px] transition-colors ${
               selected
-                ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
+                ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-1 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]/60'
                 : 'hover:bg-[#F7F7F5] dark:hover:bg-[#1B1B22]'
             }`}
           >
@@ -871,7 +871,7 @@ export function MoodboardCanvas({
                   setDragIdx(null);
                 }}
                 className={`${spanCls} sq-card surface-card bg-white dark:bg-[#141418] p-2 space-y-2 transition ${
-                  selected ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''
+                  selected ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''
                 } ${dragIdx === idx ? 'opacity-60' : ''}`}
               >
                 <div className="relative aspect-[4/3] w-full sq-in-card-sm overflow-hidden bg-[#EBEBE8] dark:bg-[#1B1B22]">
@@ -1143,7 +1143,7 @@ export function InspirationBoard({
               <div
                 key={item.id}
                 className={`sq-card surface-card bg-white dark:bg-[#141418] p-2.5 space-y-2 ${
-                  selected ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''
+                  selected ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]' : ''
                 }`}
               >
                 <div className="relative">

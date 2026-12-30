@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AddIcon } from '@solar-icons/react/bold';
 import {
+  AddSquareIcon,
   ClapperboardPlayIcon,
   CopyIcon,
   CursorIcon,
   EyeClosedIcon,
   EyeIcon,
+  FullScreenIcon,
   LayersMinimalisticIcon,
   LockIcon,
   LockUnlockedIcon,
@@ -17,11 +18,25 @@ import {
   MusicNotesIcon,
   MutedIcon,
   ScissorsIcon,
+  ScissorsSquareIcon,
   StarsMinimalisticIcon,
   TextFieldIcon,
   TrashBinMinimalistic2Icon,
+  UndoLeftIcon,
+  UndoRightIcon,
   VolumeLoudIcon,
 } from '@solar-icons/react/linear';
+import {
+  ClapperboardPlayIcon as ClapperboardPlayBold,
+  LayersMinimalisticIcon as LayersMinimalisticBold,
+  MusicNotesIcon as MusicNotesBold,
+  MutedIcon as MutedBold,
+  PauseIcon as PauseBold,
+  PlayIcon as PlayBold,
+  StarsMinimalisticIcon as StarsMinimalisticBold,
+  TextFieldIcon as TextFieldBold,
+  VolumeLoudIcon as VolumeLoudBold,
+} from '@solar-icons/react/bold';
 import { Badge } from '../../ds/DataDisplay';
 import { Button, IconButton } from '../../ds/Button';
 import { Input } from '../../ds/Inputs';
@@ -45,12 +60,20 @@ import {
   type TrackHeightMode,
 } from '../../../data/timelineDemoData';
 
-const TRACK_ICON: Record<TimelineTrackType, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
-  video: ClapperboardPlayIcon,
-  overlay: LayersMinimalisticIcon,
-  text: TextFieldIcon,
-  audio: MusicNotesIcon,
-  effects: StarsMinimalisticIcon,
+const TRACK_ICON: Record<TimelineTrackType, React.ComponentType<{ className?: string }>> = {
+  video: ClapperboardPlayBold,
+  overlay: LayersMinimalisticBold,
+  text: TextFieldBold,
+  audio: MusicNotesBold,
+  effects: StarsMinimalisticBold,
+};
+
+const TRACK_ICON_STYLE: Record<TimelineTrackType, string> = {
+  effects: 'bg-[#F7C6EE]/30 text-[#A82296] dark:bg-[#F7C6EE]/18 dark:text-[#F7C6EE]',
+  text: 'bg-[#EDF485]/55 text-[#6D6C00] dark:bg-[#EDF485]/18 dark:text-[#EDF485]',
+  overlay: 'bg-[#DCC9F7]/45 text-[#5D32B0] dark:bg-[#DCC9F7]/18 dark:text-[#DCC9F7]',
+  video: 'bg-[#B0E0F7]/45 text-[#0F6590] dark:bg-[#B0E0F7]/18 dark:text-[#B0E0F7]',
+  audio: 'bg-[#BDE7C8]/50 text-[#186E3E] dark:bg-[#BDE7C8]/18 dark:text-[#BDE7C8]',
 };
 
 /* Sleek compact track heights — roughly half previous vertical footprint */
@@ -114,13 +137,52 @@ function sampleWaveform(waveform: number[], maxBars: number): number[] {
   return result;
 }
 
+function ToolbarTip({
+  label,
+  align = 'center',
+  children,
+}: {
+  label: string;
+  align?: 'center' | 'start' | 'end';
+  children: React.ReactNode;
+}) {
+  const posClass =
+    align === 'start'
+      ? 'left-0'
+      : align === 'end'
+        ? 'right-0'
+        : 'left-1/2 -translate-x-1/2';
+  return (
+    <span className="relative inline-flex items-center group/tip">
+      {children}
+      <span
+        role="tooltip"
+        className={`pointer-events-none hidden [@media(hover:hover)]:block absolute ${posClass} bottom-full mb-1.5 z-50 whitespace-nowrap sq-chip bg-[#16161A] dark:bg-[#F5F5F7] px-2 py-0.5 text-[10.5px] font-medium text-white dark:text-[#121216] opacity-0 translate-y-0.5 group-hover/tip:opacity-100 group-hover/tip:translate-y-0 group-focus-within/tip:opacity-100 group-focus-within/tip:translate-y-0 transition-all duration-120 shadow-md`}
+      >
+        {label}
+      </span>
+    </span>
+  );
+}
+
 export function TimelineTracksPanel({
   doc,
   playhead,
   isPlaying = false,
+  masterMuted = false,
+  masterVolume = 85,
   zoom,
   tool,
   selectedClipIds,
+  canUndo = false,
+  canRedo = false,
+  undoCount = 0,
+  redoCount = 0,
+  onUndo,
+  onRedo,
+  onTogglePlay,
+  onToggleMute,
+  onVolumeChange,
   onPlayheadChange,
   onZoomChange,
   onToolChange,
@@ -140,9 +202,20 @@ export function TimelineTracksPanel({
   doc: TimelineDocumentState;
   playhead: number;
   isPlaying?: boolean;
+  masterMuted?: boolean;
+  masterVolume?: number;
   zoom: number;
   tool: TimelineTool;
   selectedClipIds: string[];
+  canUndo?: boolean;
+  canRedo?: boolean;
+  undoCount?: number;
+  redoCount?: number;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onTogglePlay?: () => void;
+  onToggleMute?: () => void;
+  onVolumeChange?: (val: number) => void;
   onPlayheadChange: (t: number) => void;
   onZoomChange: (z: number) => void;
   onToolChange: (t: TimelineTool) => void;
@@ -275,7 +348,7 @@ export function TimelineTracksPanel({
     if (!isPlaying) return;
     const scroller = scrollContainerRef.current;
     if (!scroller) return;
-    const headerWidth = scroller.clientWidth < 640 ? 124 : 168;
+    const headerWidth = scroller.clientWidth < 640 ? 92 : 116;
     const playheadX = playhead * pxPerSecond;
     const visibleStart = scroller.scrollLeft;
     const visibleWidth = Math.max(120, scroller.clientWidth - headerWidth);
@@ -471,7 +544,7 @@ export function TimelineTracksPanel({
       onZoomChange(100);
       return;
     }
-    const headerW = scroller.clientWidth < 640 ? 124 : 168;
+    const headerW = scroller.clientWidth < 640 ? 92 : 116;
     const available = Math.max(180, scroller.clientWidth - headerW - 12);
     const targetZoom = Math.round((available / (totalDuration * 34)) * 100);
     onZoomChange(Math.max(55, Math.min(240, targetZoom)));
@@ -677,104 +750,254 @@ export function TimelineTracksPanel({
   };
 
   return (
-    <div className="sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] overflow-hidden">
-      {/* Slim Timeline Action Controls Bar — edge-to-edge, borderless tonal header */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 bg-[#FAF9F7] dark:bg-[#111115]">
-        {/* Left: Tools & Edit Actions */}
+    <div className="sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115]">
+      {/* Ultra-Minimal Icon-Only Timeline Toolbar — Undo/Redo + Tools + Zoom */}
+      <div
+        role="toolbar"
+        aria-label="Timeline editing tools"
+        className="relative z-30 flex flex-wrap items-center justify-between gap-1 px-2 py-1.5 bg-[#FAF9F7] dark:bg-[#111115] rounded-t-[12px]"
+      >
+        {/* Left: Undo/Redo, Selection Tools & Clip Actions (All Icon-Only) */}
         <div className="flex flex-wrap items-center gap-1">
+          {(onUndo || onRedo) && (
+            <>
+              <ToolbarTip align="start" label={`Undo (⌘Z)${undoCount > 0 ? ` · ${undoCount}` : ''}`}>
+                <IconButton
+                  size="sm"
+                  variant="soft"
+                  disabled={!canUndo}
+                  aria-label="Undo"
+                  onClick={onUndo}
+                  className="!h-7 !w-7"
+                >
+                  <UndoLeftIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                </IconButton>
+              </ToolbarTip>
+              <ToolbarTip label={`Redo (⌘⇧Z)${redoCount > 0 ? ` · ${redoCount}` : ''}`}>
+                <IconButton
+                  size="sm"
+                  variant="soft"
+                  disabled={!canRedo}
+                  aria-label="Redo"
+                  onClick={onRedo}
+                  className="!h-7 !w-7"
+                >
+                  <UndoRightIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                </IconButton>
+              </ToolbarTip>
+              <span className="h-4 w-px bg-black/[0.08] dark:bg-white/[0.08] mx-0.5" aria-hidden="true" />
+            </>
+          )}
+
           {(
             [
-              { id: 'select', label: 'Select', icon: <CursorIcon className="h-3.5 w-3.5" /> },
-              { id: 'multi', label: 'Multi', icon: <CopyIcon className="h-3.5 w-3.5" /> },
-              { id: 'split', label: 'Razor', icon: <ScissorsIcon className="h-3.5 w-3.5" /> },
+              { id: 'select', label: 'Select', icon: <CursorIcon className="h-3.5 w-3.5" strokeWidth={1.8} /> },
+              { id: 'multi', label: 'Multi-select', icon: <LayersMinimalisticIcon className="h-3.5 w-3.5" strokeWidth={1.8} /> },
+              { id: 'split', label: 'Razor tool', icon: <ScissorsSquareIcon className="h-3.5 w-3.5" strokeWidth={1.8} /> },
             ] as const
           ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={tool === item.id}
-              onClick={() => onToolChange(item.id)}
-              className={`inline-flex items-center gap-1 sq-btn-sm h-7 px-2 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                tool === item.id
-                  ? 'btn-tactile-pink bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
-                  : 'btn-tactile-soft bg-white dark:bg-[#1C1C23] text-[#60605E] dark:text-[#A4A4B0] hover:text-[#141416] dark:hover:text-[#F5F5F7]'
-              }`}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
+            <ToolbarTip key={item.id} label={item.label}>
+              <button
+                type="button"
+                aria-label={item.label}
+                aria-pressed={tool === item.id}
+                onClick={() => onToolChange(item.id)}
+                className={`inline-flex items-center justify-center sq-btn-sm h-7 w-7 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141416]/30 dark:focus-visible:ring-[#F7C6EE]/60 ${
+                  tool === item.id
+                    ? 'btn-tactile-pink bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
+                    : 'btn-tactile-soft bg-white dark:bg-[#1C1C23] text-[#60605E] dark:text-[#A4A4B0] hover:text-[#141416] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                {item.icon}
+              </button>
+            </ToolbarTip>
           ))}
 
-          <span className="hidden sm:inline-block h-4 w-px bg-black/[0.08] dark:bg-white/[0.08] mx-0.5" aria-hidden="true" />
+          <span className="h-4 w-px bg-black/[0.08] dark:bg-white/[0.08] mx-0.5" aria-hidden="true" />
 
-          <Button
-            size="sm"
-            variant="soft"
-            leftIcon={<ScissorsIcon className="h-3.5 w-3.5" />}
-            onClick={() => onSplitAtPlayhead()}
-            title="Split clip at playhead (S)"
-            className="!h-7 !px-2 !text-[11px]"
-          >
-            Split
-          </Button>
+          <ToolbarTip label="Split at playhead (S)">
+            <IconButton
+              size="sm"
+              variant="soft"
+              aria-label="Split clip at playhead"
+              onClick={() => onSplitAtPlayhead()}
+              className="!h-7 !w-7"
+            >
+              <ScissorsIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+            </IconButton>
+          </ToolbarTip>
 
-          <Button
-            size="sm"
-            variant="soft"
-            disabled={selectedClipIds.length === 0}
-            leftIcon={<CopyIcon className="h-3.5 w-3.5" />}
-            onClick={() => onDuplicateSelected()}
-            className="hidden sm:inline-flex !h-7 !px-2 !text-[11px]"
-          >
-            Duplicate
-          </Button>
+          <ToolbarTip label="Duplicate clip">
+            <IconButton
+              size="sm"
+              variant="soft"
+              disabled={selectedClipIds.length === 0}
+              aria-label="Duplicate selected clip"
+              onClick={() => onDuplicateSelected()}
+              className="!h-7 !w-7"
+            >
+              <CopyIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+            </IconButton>
+          </ToolbarTip>
 
-          <Button
-            size="sm"
-            variant="danger"
-            disabled={selectedClipIds.length === 0}
-            leftIcon={<TrashBinMinimalistic2Icon className="h-3.5 w-3.5" />}
-            onClick={() => onDeleteSelected()}
-            className="hidden sm:inline-flex !h-7 !px-2 !text-[11px]"
-          >
-            Delete
-          </Button>
+          <ToolbarTip label="Delete clip (Del)">
+            <IconButton
+              size="sm"
+              variant="danger"
+              disabled={selectedClipIds.length === 0}
+              aria-label="Delete selected clip"
+              onClick={() => onDeleteSelected()}
+              className="!h-7 !w-7"
+            >
+              <TrashBinMinimalistic2Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
+            </IconButton>
+          </ToolbarTip>
 
           {selectedClipIds.length > 1 && <Badge tone="pink">{selectedClipIds.length} selected</Badge>}
           {activeDragHint && <Badge tone="yellow">{activeDragHint}</Badge>}
         </div>
 
-        {/* Right: Snap, Magnetic, Add Track, Zoom & Fit */}
-        <div className="flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            aria-pressed={doc.settings.snapEnabled}
-            onClick={onToggleSnap}
-            title="Snap clips to playhead, edges & grid"
-            className={`inline-flex items-center gap-1 sq-btn-sm h-7 px-2 text-[11px] font-semibold cursor-pointer transition-colors ${
-              doc.settings.snapEnabled
-                ? 'bg-[#B0E0F7] text-[#102530]'
-                : 'bg-white dark:bg-[#1C1C23] text-[#60605E] dark:text-[#9898A3]'
-            }`}
-          >
-            <MagnetIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
-            <span>Snap</span>
-          </button>
+        {/* Center: Redesigned Play + Time & Trendy Sound Capsule Slider */}
+        {(onTogglePlay || onToggleMute || onVolumeChange) && (
+          <div className="order-first w-full sm:order-none sm:w-auto flex items-center justify-between sm:justify-center gap-1.5 pb-1 sm:pb-0 border-b border-black/[0.06] dark:border-white/[0.06] sm:border-b-0 mb-0.5 sm:mb-0">
+            {onTogglePlay && (
+              <ToolbarTip label={isPlaying ? 'Pause (Space)' : 'Play (Space)'}>
+                <button
+                  type="button"
+                  aria-label={isPlaying ? 'Pause playback' : 'Play playback'}
+                  aria-pressed={isPlaying}
+                  onClick={onTogglePlay}
+                  className={`relative inline-flex items-center gap-1.5 h-7 pl-2 pr-2.5 sq-btn-sm font-semibold cursor-pointer transition-all duration-200 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EDF485]/70 ${
+                    isPlaying
+                      ? 'tl-play-active bg-[#EDF485] text-[#141410] shadow-[0_2px_10px_rgba(237,244,133,0.32)]'
+                      : 'bg-[#141416] text-white hover:bg-[#232329] dark:bg-[#202028] dark:text-[#F5F5F7] dark:hover:bg-[#2A2A35] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                  }`}
+                >
+                  <span
+                    key={isPlaying ? 'pause' : 'play'}
+                    className="tl-play-icon-pop inline-flex items-center justify-center shrink-0"
+                  >
+                    {isPlaying ? (
+                      <PauseBold className="h-3.5 w-3.5" />
+                    ) : (
+                      <PlayBold className="h-3.5 w-3.5 translate-x-[0.5px]" />
+                    )}
+                  </span>
+                  <span className="font-mono font-tabular text-[11px] leading-none tracking-tight select-none">
+                    {formatTimecode(playhead, doc.settings.fps, doc.settings.timecodeMode)}
+                  </span>
+                  {isPlaying && (
+                    <span className="inline-flex items-end gap-[2px] h-2.5 ml-0.5" aria-hidden="true">
+                      <span className="tl-eq-bar w-[2px] h-full rounded-full bg-[#141410]" />
+                      <span className="tl-eq-bar w-[2px] h-full rounded-full bg-[#141410]" />
+                      <span className="tl-eq-bar w-[2px] h-full rounded-full bg-[#141410]" />
+                    </span>
+                  )}
+                </button>
+              </ToolbarTip>
+            )}
 
-          <button
-            type="button"
-            aria-pressed={doc.settings.magneticEnabled}
-            onClick={onToggleMagnetic}
-            title="Magnetic timeline auto-closes track gaps"
-            className={`inline-flex items-center gap-1 sq-btn-sm h-7 px-2 text-[11px] font-semibold cursor-pointer transition-colors ${
-              doc.settings.magneticEnabled
-                ? 'bg-[#EDF485] text-[#141410]'
-                : 'bg-white dark:bg-[#1C1C23] text-[#60605E] dark:text-[#9898A3]'
-            }`}
-          >
-            <MagicWand3Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
-            <span className="hidden sm:inline">Magnetic</span>
-          </button>
+            {(onToggleMute || onVolumeChange) && (() => {
+              const effectiveVol = masterMuted ? 0 : Math.max(0, Math.min(100, masterVolume));
+              return (
+                <div className="inline-flex items-center gap-1.5 h-7 pl-1 pr-2.5 sq-btn-sm bg-black/[0.045] dark:bg-white/[0.055] shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)]">
+                  <ToolbarTip label={masterMuted || effectiveVol === 0 ? 'Unmute audio' : 'Mute audio'}>
+                    <button
+                      type="button"
+                      aria-label={masterMuted || effectiveVol === 0 ? 'Unmute audio' : 'Mute audio'}
+                      aria-pressed={masterMuted || effectiveVol === 0}
+                      onClick={onToggleMute}
+                      className={`inline-flex h-5 w-5 items-center justify-center sq-mini cursor-pointer transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B0E0F7]/70 ${
+                        masterMuted || effectiveVol === 0
+                          ? 'bg-[#FCE8E6] dark:bg-[#3A1E20] text-[#B33029] dark:text-[#F8B4AE]'
+                          : 'text-[#141416] dark:text-[#E8E8EE] hover:bg-black/[0.07] dark:hover:bg-white/[0.1]'
+                      }`}
+                    >
+                      <span
+                        key={masterMuted || effectiveVol === 0 ? 'muted' : 'loud'}
+                        className="tl-play-icon-pop inline-flex items-center justify-center"
+                      >
+                        {masterMuted || effectiveVol === 0 ? (
+                          <MutedBold className="h-3.5 w-3.5" />
+                        ) : (
+                          <VolumeLoudBold className="h-3.5 w-3.5" />
+                        )}
+                      </span>
+                    </button>
+                  </ToolbarTip>
+
+                  <div className="group/vol relative flex items-center w-[54px] sm:w-[66px] xl:w-[82px] h-5">
+                    {/* Recessed capsule track */}
+                    <div className="relative h-2 w-full rounded-full bg-black/[0.12] dark:bg-white/[0.12] overflow-hidden shadow-[inset_0_1px_2px_rgba(0,0,0,0.2)]">
+                      {/* Pastel gradient fill */}
+                      <div
+                        className="h-full rounded-full transition-[width] duration-75"
+                        style={{
+                          width: `${effectiveVol}%`,
+                          background: 'linear-gradient(90deg, #F7C6EE 0%, #B0E0F7 52%, #EDF485 100%)',
+                        }}
+                      />
+                    </div>
+                    {/* Trendy vertical pill thumb */}
+                    <span
+                      aria-hidden="true"
+                      style={{ left: `calc(${effectiveVol}% - 3px)` }}
+                      className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-3.5 w-[6px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.38),0_0_0_1px_rgba(20,20,22,0.16)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.28)] transition-transform duration-150 group-hover/vol:scale-y-115 group-hover/vol:scale-x-110"
+                    />
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={effectiveVol}
+                      aria-label="Master volume"
+                      onChange={(e) => onVolumeChange?.(Number(e.target.value))}
+                      className="absolute inset-0 h-full w-full opacity-0 cursor-pointer"
+                    />
+                  </div>
+
+                  <span className="font-mono font-tabular text-[10px] font-semibold w-7 text-right text-[#4E4E4C] dark:text-[#C2C2CC] select-none">
+                    {effectiveVol === 0 ? 'Off' : `${effectiveVol}%`}
+                  </span>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* Right: Snap, Magnetic, Add Track, Minimal Zoom & Fit (All Icon-Only) */}
+        <div className="flex flex-wrap items-center gap-1">
+          <ToolbarTip label={doc.settings.snapEnabled ? 'Snap: On' : 'Snap: Off'}>
+            <button
+              type="button"
+              aria-label="Toggle snapping"
+              aria-pressed={doc.settings.snapEnabled}
+              onClick={onToggleSnap}
+              className={`inline-flex items-center justify-center sq-btn-sm h-7 w-7 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141416]/30 dark:focus-visible:ring-[#F7C6EE]/60 ${
+                doc.settings.snapEnabled
+                  ? 'bg-[#B0E0F7] text-[#102530]'
+                  : 'btn-tactile-soft bg-white dark:bg-[#1C1C23] text-[#60605E] dark:text-[#9898A3] hover:text-[#141416] dark:hover:text-[#F5F5F7]'
+              }`}
+            >
+              <MagnetIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+            </button>
+          </ToolbarTip>
+
+          <ToolbarTip label={doc.settings.magneticEnabled ? 'Magnetic: On' : 'Magnetic: Off'}>
+            <button
+              type="button"
+              aria-label="Toggle magnetic timeline"
+              aria-pressed={doc.settings.magneticEnabled}
+              onClick={onToggleMagnetic}
+              className={`inline-flex items-center justify-center sq-btn-sm h-7 w-7 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141416]/30 dark:focus-visible:ring-[#F7C6EE]/60 ${
+                doc.settings.magneticEnabled
+                  ? 'bg-[#EDF485] text-[#141410]'
+                  : 'btn-tactile-soft bg-white dark:bg-[#1C1C23] text-[#60605E] dark:text-[#9898A3] hover:text-[#141416] dark:hover:text-[#F5F5F7]'
+              }`}
+            >
+              <MagicWand3Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
+            </button>
+          </ToolbarTip>
 
           <DropdownMenu
             align="right"
@@ -786,50 +1009,67 @@ export function TimelineTracksPanel({
               { id: 'add-fx', label: '+ Effects Track', onSelect: () => addTrack('effects') },
             ]}
             trigger={
-              <Button size="sm" variant="soft" leftIcon={<AddIcon className="h-3 w-3" />} className="!h-7 !px-2 !text-[11px]">
-                Track
-              </Button>
+              <ToolbarTip label="Add track">
+                <button
+                  type="button"
+                  aria-label="Add track"
+                  className="inline-flex items-center justify-center sq-btn-sm h-7 w-7 btn-tactile-soft bg-white dark:bg-[#1C1C23] text-[#60605E] dark:text-[#A4A4B0] hover:text-[#141416] dark:hover:text-[#F5F5F7] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141416]/30 dark:focus-visible:ring-[#F7C6EE]/60"
+                >
+                  <AddSquareIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                </button>
+              </ToolbarTip>
             }
           />
 
-          <div className="inline-flex items-center gap-0.5 bg-white dark:bg-[#1A1A22] sq-btn-sm h-7 px-1">
-            <IconButton
-              size="sm"
-              variant="ghost"
-              aria-label="Zoom out timeline"
-              disabled={zoom <= 55}
-              onClick={() => onZoomChange(Math.max(55, zoom - 20))}
-              className="!h-5 !w-5"
-            >
-              <MinimizeIcon className="h-3 w-3" />
-            </IconButton>
-            <span className="font-tabular text-[10.5px] font-semibold w-8 text-center text-[#141416] dark:text-[#F5F5F7]">
+          <span className="h-4 w-px bg-black/[0.08] dark:bg-white/[0.08] mx-0.5" aria-hidden="true" />
+
+          <div className="inline-flex items-center gap-0.5 bg-white dark:bg-[#1A1A22] sq-btn-sm h-7 px-1 btn-tactile-soft">
+            <ToolbarTip label="Zoom out">
+              <IconButton
+                size="sm"
+                variant="ghost"
+                aria-label="Zoom out timeline"
+                disabled={zoom <= 55}
+                onClick={() => onZoomChange(Math.max(55, zoom - 20))}
+                className="!h-5 !w-5"
+              >
+                <MinimizeIcon className="h-3 w-3" />
+              </IconButton>
+            </ToolbarTip>
+            <span className="font-tabular text-[10.5px] font-semibold w-9 text-center text-[#141416] dark:text-[#F5F5F7] select-none">
               {zoom}%
             </span>
+            <ToolbarTip label="Zoom in">
+              <IconButton
+                size="sm"
+                variant="ghost"
+                aria-label="Zoom in timeline"
+                disabled={zoom >= 240}
+                onClick={() => onZoomChange(Math.min(240, zoom + 20))}
+                className="!h-5 !w-5"
+              >
+                <MaximizeIcon className="h-3 w-3" />
+              </IconButton>
+            </ToolbarTip>
+          </div>
+
+          <ToolbarTip align="end" label="Fit timeline">
             <IconButton
               size="sm"
-              variant="ghost"
-              aria-label="Zoom in timeline"
-              disabled={zoom >= 240}
-              onClick={() => onZoomChange(Math.min(240, zoom + 20))}
-              className="!h-5 !w-5"
-            >
-              <MaximizeIcon className="h-3 w-3" />
-            </IconButton>
-            <button
-              type="button"
+              variant="soft"
+              aria-label="Fit timeline to viewport"
               onClick={handleFitTimeline}
-              className="px-1 h-5 text-[10px] font-semibold text-[#60605E] dark:text-[#A4A4B0] hover:text-[#141416] dark:hover:text-[#F5F5F7] cursor-pointer"
+              className="!h-7 !w-7"
             >
-              Fit
-            </button>
-          </div>
+              <FullScreenIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+            </IconButton>
+          </ToolbarTip>
         </div>
       </div>
 
       {/* Empty Timeline State */}
       {doc.clips.length === 0 ? (
-        <div className="bg-white dark:bg-[#14141A] px-6 py-6 flex flex-col items-center justify-center text-center gap-2 min-h-[160px]">
+        <div className="bg-white dark:bg-[#14141A] px-6 py-6 flex flex-col items-center justify-center text-center gap-2 min-h-[160px] rounded-b-[12px] overflow-hidden">
           <div className="inline-flex h-9 w-9 items-center justify-center sq-control bg-[#FDF0FA] dark:bg-[#231B24] text-[#9E2E8F] dark:text-[#F7C6EE]">
             <ClapperboardPlayIcon className="h-4 w-4" strokeWidth={1.8} />
           </div>
@@ -849,25 +1089,23 @@ export function TimelineTracksPanel({
         /* Scrollable Multi-Track Workspace — edge-to-edge, borderless tonal rows */
         <div
           ref={scrollContainerRef}
-          className="relative overflow-x-auto overflow-y-auto max-h-[214px] scroll-adaptive bg-white dark:bg-[#14141A]"
+          className="relative overflow-x-auto overflow-y-auto max-h-[224px] scroll-adaptive bg-white dark:bg-[#14141A] rounded-b-[12px]"
         >
           <div className="flex min-w-full w-max">
-            {/* Sticky Left Track Header Column (borderless tonal panel) */}
-            <div className="sticky left-0 z-40 w-[124px] sm:w-[168px] shrink-0 bg-[#F4F3EF] dark:bg-[#15151C]">
+            {/* Sticky Left Track Header Column — bold color-coded icons only (no text labels) */}
+            <div className="sticky left-0 z-40 w-[92px] sm:w-[116px] shrink-0 bg-[#F4F3EF] dark:bg-[#15151C]">
               {/* Ruler Spacer + Playback Range Summary (pinned top-left on vertical + horizontal scroll) */}
-              <div className="sticky top-0 z-50 h-[28px] box-border px-2 sm:px-2.5 flex items-center justify-between gap-1 bg-[#ECEBE6] dark:bg-[#121218]">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#60605E] dark:text-[#9898A3] truncate">
-                  Tracks ({doc.tracks.length})
-                </span>
-                <span className="hidden sm:inline font-mono text-[9.5px] text-[#9E2E8F] dark:text-[#F7C6EE] font-tabular shrink-0">
+              <div className="sticky top-0 z-50 h-[28px] box-border px-2 flex items-center justify-center bg-[#ECEBE6] dark:bg-[#121218]">
+                <span className="font-mono text-[9.5px] font-semibold text-[#9E2E8F] dark:text-[#F7C6EE] font-tabular whitespace-nowrap">
                   {clampedRange.rangeIn.toFixed(0)}–{clampedRange.rangeOut.toFixed(0)}s
                 </span>
               </div>
 
-              {/* Track Header Rows — calm alternating tonal bands, zero divider lines, no redundant height labels */}
+              {/* Track Header Rows — bold color-coded type icon + compact controls */}
               <div>
                 {doc.tracks.map((track, idx) => {
                   const Icon = TRACK_ICON[track.type];
+                  const iconStyle = TRACK_ICON_STYLE[track.type];
                   const rowH = TRACK_HEIGHT_PX[track.height];
                   const isMutedOrHidden = track.type === 'audio' ? track.muted : !track.visible;
                   const altBg =
@@ -881,22 +1119,21 @@ export function TimelineTracksPanel({
                         e.preventDefault();
                         openFloatingMenu(e.clientX, e.clientY, buildTrackMenuItems(track, idx));
                       }}
-                      className={`box-border px-1.5 sm:px-2 flex flex-col justify-center sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-1 transition-opacity ${altBg} ${
+                      className={`box-border px-1.5 sm:px-2 flex items-center justify-between gap-1 transition-opacity ${altBg} ${
                         !track.visible ? 'opacity-50' : ''
                       }`}
                     >
-                      {/* Row 1 on mobile / Left on desktop: Icon + Name (clean single-line, no height sub-label) */}
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="inline-flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center sq-mini bg-white/90 dark:bg-[#22222C] text-[#141416] dark:text-[#F5F5F7] shrink-0">
-                          <Icon className="h-2.5 w-2.5 sm:h-3 sm:w-3" strokeWidth={1.8} />
-                        </span>
-                        <span className="text-[10.5px] sm:text-[11px] font-semibold text-[#141416] dark:text-[#F5F5F7] truncate leading-none">
-                          {track.name}
-                        </span>
-                      </div>
+                      {/* Bold Color-Coded Track Type Icon */}
+                      <span
+                        title={track.name}
+                        aria-label={track.name}
+                        className={`inline-flex h-6 w-6 items-center justify-center sq-mini shrink-0 ${iconStyle}`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </span>
 
-                      {/* Row 2 on mobile / Right on desktop: Mute/Eye + Lock + Menu */}
-                      <div className="flex items-center gap-0.5 shrink-0 pl-5 sm:pl-0">
+                      {/* Controls: Mute/Eye + Lock + Menu */}
+                      <div className="flex items-center gap-0.5 shrink-0">
                         <button
                           type="button"
                           aria-label={
@@ -916,7 +1153,7 @@ export function TimelineTracksPanel({
                           onClick={() =>
                             toggleTrackProp(track.id, track.type === 'audio' ? 'muted' : 'visible')
                           }
-                          className={`inline-flex h-4 w-5 sm:h-6 sm:w-6 items-center justify-center sq-mini cursor-pointer transition-colors ${
+                          className={`inline-flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center sq-mini cursor-pointer transition-colors ${
                             isMutedOrHidden
                               ? 'bg-[#FCE8E6] dark:bg-[#3A1E20] text-[#9A2C26] dark:text-[#F8B4AE]'
                               : 'text-[#60605E] dark:text-[#9898A3] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
@@ -940,7 +1177,7 @@ export function TimelineTracksPanel({
                           aria-label={`${track.locked ? 'Unlock' : 'Lock'} ${track.name}`}
                           title={track.locked ? 'Unlock Track' : 'Lock Track'}
                           onClick={() => toggleTrackProp(track.id, 'locked')}
-                          className={`inline-flex h-4 w-5 sm:h-6 sm:w-6 items-center justify-center sq-mini cursor-pointer transition-colors ${
+                          className={`inline-flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center sq-mini cursor-pointer transition-colors ${
                             track.locked
                               ? 'bg-[#EDF485] text-[#141410]'
                               : 'text-[#60605E] dark:text-[#9898A3] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
@@ -961,7 +1198,7 @@ export function TimelineTracksPanel({
                             const rect = e.currentTarget.getBoundingClientRect();
                             openFloatingMenu(rect.left, rect.bottom + 4, buildTrackMenuItems(track, idx));
                           }}
-                          className="inline-flex h-4 w-5 sm:h-6 sm:w-5 items-center justify-center sq-mini text-[#60605E] dark:text-[#9898A3] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
+                          className="inline-flex h-5 w-5 sm:h-6 sm:w-5 items-center justify-center sq-mini text-[#60605E] dark:text-[#9898A3] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
                         >
                           <MenuDotsVerticalIcon className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         </button>
@@ -1230,7 +1467,7 @@ export function TimelineTracksPanel({
                                     : 'cursor-grab active:cursor-grabbing'
                               } ${
                                 isSelected
-                                  ? 'ring-2 ring-[#141416] dark:ring-white shadow-sm z-20'
+                                  ? 'ring-2 ring-inset ring-[#141416] dark:ring-white shadow-sm z-20'
                                   : 'hover:brightness-[0.98] z-10'
                               }`}
                             >

@@ -22,7 +22,7 @@ export function ColorSwatch({
       type="button"
       onClick={() => onClick?.(hex)}
       className={`group flex flex-col gap-1.5 text-left cursor-pointer sq-in-card-sm p-1.5 transition ${
-        selected ? 'ring-2 ring-[#141416] dark:ring-[#F7C6EE]' : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+        selected ? 'ring-2 ring-inset ring-[#141416] dark:ring-[#F7C6EE]' : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
       }`}
     >
       <span
@@ -110,7 +110,7 @@ export function DesignStylePreview({
       type="button"
       onClick={onSelect}
       className={`w-full text-left sq-card surface-card bg-white dark:bg-[#141418] p-4 space-y-2.5 cursor-pointer transition ${
-        selected ? 'ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE]' : 'hover:bg-[#FAF9F7] dark:hover:bg-[#1B1B22]'
+        selected ? 'ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]' : 'hover:bg-[#FAF9F7] dark:hover:bg-[#1B1B22]'
       }`}
     >
       <div className="flex items-center gap-1.5">

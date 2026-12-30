@@ -5,12 +5,18 @@ import {
   PlayIcon as PlayBold,
 } from '@solar-icons/react/bold';
 import {
+  AltArrowLeftIcon,
+  AltArrowRightIcon,
   BookmarkIcon,
+  CloudCheckIcon,
+  CloudCrossIcon,
   CopyCheckIcon,
   DownloadMinimalisticIcon,
   HistoryIcon,
   ListIcon,
+  Pen2Icon,
   RefreshIcon,
+  SortVerticalIcon,
   TransferHorizontalIcon,
   TrashBinMinimalisticIcon,
   Widget4Icon,
@@ -24,9 +30,9 @@ import {
 } from '../../data/museMockData';
 import { Badge } from '../ds/DataDisplay';
 import { Button, IconButton } from '../ds/Button';
-import { Input, SearchInput, Select } from '../ds/Inputs';
+import { Input, SearchInput, Select, Switch, Textarea } from '../ds/Inputs';
 import { Tabs } from '../ds/Layout';
-import { ConfirmDialog, Modal } from '../ds/Overlays';
+import { ConfirmDialog, DropdownMenu, Modal, type MenuAction } from '../ds/Overlays';
 import {
   ABMediaComparison,
   MediaGrid,
@@ -52,6 +58,7 @@ import {
 import { CreativeMetadata, SourceAttribution } from '../ds/CreativeShared';
 import { MuseStateNotice } from './MuseStateNotice';
 import { isEditableTarget } from './MuseGlobalModals';
+import { MediaUploadZone } from './MediaUploadZone';
 
 export type MediaTab = 'download' | 'collection' | 'player';
 
@@ -99,9 +106,136 @@ interface PendingDownloadPreview {
   size: string;
   host: string;
   duration: string;
+  author?: string;
+  provider?: string;
+  isLiveMeta?: boolean;
+  thumbnail?: string;
+  availableQualities: { value: string; label: string }[];
+  availableFormats: { value: string; label: string }[];
 }
 
 type CategoryFilter = 'all' | 'laptop' | 'studio' | 'lifestyle' | 'favorites' | 'duplicates';
+type CollectionSortOption =
+  | 'recent'
+  | 'oldest'
+  | 'title-asc'
+  | 'title-desc'
+  | 'duration'
+  | 'size'
+  | 'used'
+  | 'favorites'
+  | 'cloud';
+type CollectionRatio = '16:9' | '9:16' | '1:1';
+type CollectionBlockTab = 'clips' | 'model' | 'channel';
+
+const SORT_LABELS: Record<CollectionSortOption, string> = {
+  recent: 'Recent',
+  oldest: 'Oldest',
+  'title-asc': 'Title (A–Z)',
+  'title-desc': 'Title (Z–A)',
+  duration: 'Duration (Longest)',
+  size: 'File Size (Largest)',
+  used: 'Most Used',
+  favorites: 'Favorites First',
+  cloud: 'Cloud Saved First',
+};
+
+const RATIO_CLASS: Record<CollectionRatio, string> = {
+  '16:9': 'aspect-video',
+  '9:16': 'aspect-[9/16]',
+  '1:1': 'aspect-square',
+};
+
+const SOURCE_META_PRESETS = [
+  { name: 'YouTube', domain: 'youtube.com', color: '#F9B4ED' },
+  { name: 'Instagram', domain: 'instagram.com', color: '#FCD5B5' },
+  { name: 'Studio Cloud', domain: 'studio.local', color: '#BDE7C8' },
+  { name: 'Vimeo', domain: 'vimeo.com', color: '#B0E0F7' },
+  { name: 'TikTok', domain: 'tiktok.com', color: '#DCC9F7' },
+];
+
+function parseDurationSec(dur: string): number {
+  const parts = dur.split(':').map((p) => Number.parseInt(p, 10) || 0);
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+}
+
+function parseSizeMb(size: string): number {
+  const num = Number.parseFloat(size) || 0;
+  return size.toLowerCase().includes('gb') ? num * 1024 : num;
+}
+
+function extractHost(rawUrl: string): string {
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '');
+  } catch {
+    return 'media.local';
+  }
+}
+
+function PaginationBar({
+  page,
+  totalPages,
+  totalItems,
+  pageSize,
+  onPageChange,
+}: {
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+  onPageChange: (next: number) => void;
+}) {
+  if (totalItems === 0) return null;
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(totalItems, page * pageSize);
+  const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-1 text-[11.5px]">
+      <span className="text-[#60605E] dark:text-[#9898A3] font-tabular">
+        Showing <strong className="text-[#141416] dark:text-[#F5F5F7]">{start}–{end}</strong> of{' '}
+        <strong className="text-[#141416] dark:text-[#F5F5F7]">{totalItems}</strong>
+      </span>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+          aria-label="Previous page"
+          className="inline-flex h-7 w-7 items-center justify-center sq-btn-sm btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#141416] dark:text-[#F5F5F7] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+        >
+          <AltArrowLeftIcon className="h-3.5 w-3.5" />
+        </button>
+        {pages.map((p) => (
+          <button
+            key={p}
+            type="button"
+            aria-current={p === page ? 'page' : undefined}
+            onClick={() => onPageChange(p)}
+            className={`inline-flex h-7 min-w-[28px] px-2 items-center justify-center sq-btn-sm text-[11.5px] font-semibold font-tabular cursor-pointer transition-colors ${
+              p === page
+                ? 'btn-tactile-pink bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
+                : 'bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#60605E] dark:text-[#A4A4B0] hover:text-[#141416] dark:hover:text-white'
+            }`}
+          >
+            {p}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={page >= totalPages}
+          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          aria-label="Next page"
+          className="inline-flex h-7 w-7 items-center justify-center sq-btn-sm btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#141416] dark:text-[#F5F5F7] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+        >
+          <AltArrowRightIcon className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function MuseMediaWorkspace({
   tab,
@@ -121,6 +255,14 @@ export function MuseMediaWorkspace({
   onDuplicateClip,
   onAttachToEditor,
   onAttachManyToEditor,
+  onUploadFiles,
+  uploadBusy = false,
+  cloudMap: controlledCloudMap,
+  onCloudMapChange,
+  clipEdits: controlledClipEdits,
+  onClipEditsChange,
+  bookmarksByClip: controlledBookmarks,
+  onBookmarksByClipChange,
   shortcutsDisabled = false,
   onToast,
 }: {
@@ -141,12 +283,27 @@ export function MuseMediaWorkspace({
   onDuplicateClip?: (clip: BrollClip) => void;
   onAttachToEditor: (id: string) => void;
   onAttachManyToEditor?: (ids: string[]) => void;
+  onUploadFiles?: (files: File[]) => void;
+  uploadBusy?: boolean;
+  cloudMap?: Record<string, boolean>;
+  onCloudMapChange?: (updater: (prev: Record<string, boolean>) => Record<string, boolean>) => void;
+  clipEdits?: Record<string, { title: string; description: string }>;
+  onClipEditsChange?: (
+    updater: (
+      prev: Record<string, { title: string; description: string }>,
+    ) => Record<string, { title: string; description: string }>,
+  ) => void;
+  bookmarksByClip?: Record<string, ClipBookmark[]>;
+  onBookmarksByClipChange?: (
+    updater: (prev: Record<string, ClipBookmark[]>) => Record<string, ClipBookmark[]>,
+  ) => void;
   shortcutsDisabled?: boolean;
   onToast: (msg: string) => void;
 }) {
   /* Download workspace state */
   const [url, setUrl] = useState('');
   const [urlError, setUrlError] = useState<string | null>(null);
+  const [inspectingUrl, setInspectingUrl] = useState(false);
   const [quality, setQuality] = useState('1080p');
   const [format, setFormat] = useState('mp4');
   const [selectedSourceId, setSelectedSourceId] = useState(sources[0]?.id ?? 'src-studio');
@@ -160,7 +317,11 @@ export function MuseMediaWorkspace({
   const [recentSearches, setRecentSearches] = useState<string[]>(['matcha', 'laptop']);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [sortBy, setSortBy] = useState<'recent' | 'title' | 'used'>('recent');
+  const [sortBy, setSortBy] = useState<CollectionSortOption>('recent');
+  const [aspectRatio, setAspectRatio] = useState<CollectionRatio>('16:9');
+  const [blockTab, setBlockTab] = useState<CollectionBlockTab>('clips');
+  const [page, setPage] = useState(1);
+  const pageSize = aspectRatio === '9:16' ? 8 : 6;
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [collectionViewState, setCollectionViewState] = useState<'ready' | 'loading' | 'error'>('ready');
@@ -170,6 +331,17 @@ export function MuseMediaWorkspace({
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [singleRemoveTarget, setSingleRemoveTarget] = useState<BrollClip | null>(null);
   const [collectionVariant, setCollectionVariant] = useState('orig');
+  const [localCloudMap, setLocalCloudMap] = useState<Record<string, boolean>>({});
+  const [localClipEdits, setLocalClipEdits] = useState<Record<string, { title: string; description: string }>>({});
+  const cloudMap = controlledCloudMap ?? localCloudMap;
+  const setCloudMap = onCloudMapChange ?? setLocalCloudMap;
+  const clipEdits = controlledClipEdits ?? localClipEdits;
+  const setClipEdits = onClipEditsChange ?? setLocalClipEdits;
+  const [editTarget, setEditTarget] = useState<MediaItemData | null>(null);
+  const [editTitleDraft, setEditTitleDraft] = useState('');
+  const [editDescDraft, setEditDescDraft] = useState('');
+  const [editCloudDraft, setEditCloudDraft] = useState(true);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
 
   /* Player workspace state */
   const [playerTab, setPlayerTab] = useState<'player' | 'split' | 'compare' | 'waveform'>('player');
@@ -179,11 +351,13 @@ export function MuseMediaWorkspace({
   const [waveformRatio, setWaveformRatio] = useState(6.4 / 38);
   const [playerErrorSim, setPlayerErrorSim] = useState(false);
   const [bookmarkNote, setBookmarkNote] = useState('');
-  const [bookmarksByClip, setBookmarksByClip] = useState<Record<string, ClipBookmark[]>>({
+  const [localBookmarksByClip, setLocalBookmarksByClip] = useState<Record<string, ClipBookmark[]>>({
     b1: [
       { id: 'bm-init-1', label: '0:02 · Opening Beat', note: 'Clean morning cup pour before speech hook.', timeSec: 2.0 },
     ],
   });
+  const bookmarksByClip = controlledBookmarks ?? localBookmarksByClip;
+  const setBookmarksByClip = onBookmarksByClipChange ?? setLocalBookmarksByClip;
 
   const selectedClip = clips.find((c) => c.id === selectedMediaId) ?? clips[0] ?? null;
   const activeSource = sources.find((s) => s.id === selectedSourceId) ?? sources[0];
@@ -206,25 +380,35 @@ export function MuseMediaWorkspace({
   }, [duplicates]);
 
   const mediaItems: MediaItemData[] = useMemo(() => {
-    return clips.map((c) => ({
-      id: c.id,
-      title: c.title,
-      src: c.image,
-      duration: c.duration,
-      resolution: c.resolution,
-      fileSize: c.fileSize,
-      fps: '30 fps',
-      aspect: '9:16',
-      recorded: c.recorded,
-      favorite: c.favorite,
-      tags: c.tags,
-      status: duplicateClipIds.has(c.id)
-        ? { label: 'Duplicate', tone: 'peach' as const }
-        : c.usedCount > 0
-          ? { label: `${c.usedCount} edits`, tone: 'mint' as const }
-          : undefined,
-    }));
-  }, [clips, duplicateClipIds]);
+    return clips.map((c, idx) => {
+      const srcMeta = SOURCE_META_PRESETS[idx % SOURCE_META_PRESETS.length];
+      const override = clipEdits[c.id];
+      const isCloud = cloudMap[c.id] !== undefined ? cloudMap[c.id] : idx % 3 !== 2;
+      return {
+        id: c.id,
+        title: override?.title ?? c.title,
+        description: override?.description ?? c.description,
+        src: c.image,
+        duration: c.duration,
+        resolution: c.resolution,
+        fileSize: c.fileSize,
+        fps: '30 fps',
+        aspect: aspectRatio,
+        recorded: c.recorded,
+        favorite: c.favorite,
+        tags: c.tags,
+        sourceName: srcMeta.name,
+        sourceDomain: srcMeta.domain,
+        sourceColor: srcMeta.color,
+        cloudSaved: isCloud,
+        status: duplicateClipIds.has(c.id)
+          ? { label: 'Duplicate', tone: 'peach' as const }
+          : c.usedCount > 0
+            ? { label: `${c.usedCount} edits`, tone: 'mint' as const }
+            : undefined,
+      };
+    });
+  }, [clips, duplicateClipIds, clipEdits, cloudMap, aspectRatio]);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -233,8 +417,8 @@ export function MuseMediaWorkspace({
       if (!clip) return false;
       const okQ =
         !q ||
-        clip.title.toLowerCase().includes(q) ||
-        clip.description.toLowerCase().includes(q) ||
+        item.title.toLowerCase().includes(q) ||
+        (item.description ?? clip.description).toLowerCase().includes(q) ||
         clip.tags.some((t) => t.toLowerCase().includes(q));
       if (!okQ) return false;
 
@@ -251,16 +435,33 @@ export function MuseMediaWorkspace({
       return true;
     });
 
-    if (sortBy === 'title') return [...list].sort((a, b) => a.title.localeCompare(b.title));
-    if (sortBy === 'used') {
-      return [...list].sort((a, b) => {
+    const sorted = [...list];
+    if (sortBy === 'oldest') sorted.reverse();
+    else if (sortBy === 'title-asc') sorted.sort((a, b) => a.title.localeCompare(b.title));
+    else if (sortBy === 'title-desc') sorted.sort((a, b) => b.title.localeCompare(a.title));
+    else if (sortBy === 'duration') sorted.sort((a, b) => parseDurationSec(b.duration) - parseDurationSec(a.duration));
+    else if (sortBy === 'size') sorted.sort((a, b) => parseSizeMb(b.fileSize) - parseSizeMb(a.fileSize));
+    else if (sortBy === 'used') {
+      sorted.sort((a, b) => {
         const ca = clips.find((c) => c.id === a.id)?.usedCount ?? 0;
         const cb = clips.find((c) => c.id === b.id)?.usedCount ?? 0;
         return cb - ca;
       });
-    }
-    return list;
+    } else if (sortBy === 'favorites') sorted.sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)));
+    else if (sortBy === 'cloud') sorted.sort((a, b) => Number(Boolean(b.cloudSaved)) - Number(Boolean(a.cloudSaved)));
+    return sorted;
   }, [mediaItems, clips, search, categoryFilter, sortBy, duplicateClipIds]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = useMemo(
+    () => filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredItems, safePage, pageSize],
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, categoryFilter, sortBy, aspectRatio]);
 
   /* Cmd/Ctrl+A select all & Esc clear selection in Collection */
   useEffect(() => {
@@ -284,7 +485,7 @@ export function MuseMediaWorkspace({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [tab, shortcutsDisabled, duplicateModalOpen, compareModalOpen, confirmRemoveOpen, singleRemoveTarget, filteredItems, selectMode, selectedIds.length, onToast]);
 
-  const handleInspectDownloadUrl = () => {
+  const handleInspectDownloadUrl = async () => {
     const err = validateMediaUrl(url);
     if (err) {
       setUrlError(err);
@@ -294,10 +495,62 @@ export function MuseMediaWorkspace({
     const cleanUrl = url.trim();
     let host = 'media.musespace.example';
     try {
-      host = new URL(cleanUrl).hostname;
+      host = new URL(cleanUrl).hostname.replace(/^www\./, '');
     } catch {
       // Validated above
     }
+    setUrlError(null);
+    setInspectingUrl(true);
+
+    try {
+      const res = await fetch('/api/media-inspect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: cleanUrl }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          ok?: boolean;
+          title?: string;
+          author?: string;
+          provider?: string;
+          host?: string;
+          thumbnail?: string;
+          duration?: string;
+          availableQualities?: { value: string; label: string }[];
+          availableFormats?: { value: string; label: string }[];
+        };
+        if (data.ok && data.title) {
+          const quals = Array.isArray(data.availableQualities) ? data.availableQualities : [];
+          const fmts = Array.isArray(data.availableFormats) ? data.availableFormats : [];
+          const pickedQ = quals[0]?.value ?? quality;
+          const pickedF = fmts[0]?.value ?? format;
+          setQuality(pickedQ);
+          setFormat(pickedF);
+          setPendingPreview({
+            url: cleanUrl,
+            title: data.title,
+            quality: pickedQ,
+            format: pickedF,
+            size: pickedF === 'audio' ? '9.2 MB' : pickedQ === '2160p' ? '124 MB' : '44.8 MB',
+            host: data.host ?? host,
+            author: data.author,
+            provider: data.provider,
+            isLiveMeta: true,
+            duration: data.duration ?? '—',
+            thumbnail: data.thumbnail ?? clips[0]?.image,
+            availableQualities: quals,
+            availableFormats: fmts,
+          });
+          setInspectingUrl(false);
+          onToast(`Fetched metadata from ${data.provider ?? host}`);
+          return;
+        }
+      }
+    } catch {
+      // Fall back gracefully to fast interactive preview
+    }
+
     setPendingPreview({
       url: cleanUrl,
       title: inferFilenameFromUrl(cleanUrl, format),
@@ -305,9 +558,21 @@ export function MuseMediaWorkspace({
       format,
       size: format === 'audio' ? '9.2 MB' : quality === '2160p' ? '124 MB' : '44.8 MB',
       host,
+      isLiveMeta: false,
       duration: '0:12',
+      thumbnail: clips[0]?.image,
+      availableQualities: [
+        { value: '1080p', label: '1080p Full HD' },
+        { value: '2160p', label: '4K Master (2160p)' },
+        { value: '720p', label: '720p Lightweight' },
+      ],
+      availableFormats: [
+        { value: 'mp4', label: 'MP4 (H.264)' },
+        { value: 'mov', label: 'MOV (ProRes Proxy)' },
+        { value: 'audio', label: 'Audio only (M4A)' },
+      ],
     });
-    setUrlError(null);
+    setInspectingUrl(false);
   };
 
   const handleConfirmQueueDownload = () => {
@@ -346,19 +611,27 @@ export function MuseMediaWorkspace({
     const activeJob = downloadJobs.find((j) => j.state === 'downloading');
 
     return (
-      <div className="flex-1 overflow-y-auto scroll-adaptive pb-6">
-        <div className="max-w-[1040px] mx-auto space-y-4">
-          <section className="sq-block surface-block p-4 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-2.5">
-              <div className="space-y-1">
+      <div className="flex-1 overflow-y-auto scroll-adaptive pb-5">
+        <div className="max-w-[1040px] mx-auto space-y-3">
+          {onUploadFiles && (
+            <MediaUploadZone
+              onFilesSelected={onUploadFiles}
+              busy={uploadBusy}
+              label="Import local videos, audio, or images"
+              sublabel="Drag & drop files from your device — stored automatically in browser storage"
+            />
+          )}
+          <section className="sq-block surface-block p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-[18px] sm:text-[20px] font-bold tracking-[-0.02em] text-[#141416] dark:text-[#F5F5F7]">
+                  <h2 className="font-display text-[17px] sm:text-[18.5px] font-bold tracking-[-0.02em] text-[#141416] dark:text-[#F5F5F7]">
                     Download Media
                   </h2>
-                  <Badge tone="blue">Demo Preview</Badge>
+                  <Badge tone="blue">Live Metadata</Badge>
                 </div>
-                <p className="text-[12.5px] text-[#60605E] dark:text-[#9898A3]">
-                  Paste a video URL, pick quality &amp; format, and manage your frontend download queue.
+                <p className="text-[12px] text-[#60605E] dark:text-[#9898A3]">
+                  Paste a video URL to fetch real title, thumbnail &amp; options — with instant fallback preview.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -413,6 +686,17 @@ export function MuseMediaWorkspace({
                       size: format === 'audio' ? '9.2 MB' : quality === '2160p' ? '124 MB' : '44.8 MB',
                       host: 'media.musespace.example',
                       duration: '0:12',
+                      thumbnail: clips[0]?.image,
+                      availableQualities: [
+                        { value: '1080p', label: '1080p Full HD' },
+                        { value: '2160p', label: '4K Master (2160p)' },
+                        { value: '720p', label: '720p Lightweight' },
+                      ],
+                      availableFormats: [
+                        { value: 'mp4', label: 'MP4 (H.264)' },
+                        { value: 'mov', label: 'MOV (ProRes Proxy)' },
+                        { value: 'audio', label: 'Audio only (M4A)' },
+                      ],
                     });
                   }}
                 >
@@ -421,22 +705,23 @@ export function MuseMediaWorkspace({
                 <Button
                   variant="pastel"
                   size="lg"
+                  loading={inspectingUrl}
                   leftIcon={<DownloadMinimalisticIcon className="h-4 w-4" strokeWidth={1.9} />}
-                  onClick={handleInspectDownloadUrl}
+                  onClick={() => void handleInspectDownloadUrl()}
                 >
-                  Inspect URL
+                  {inspectingUrl ? 'Fetching...' : 'Inspect URL'}
                 </Button>
               </div>
             </div>
 
             {pendingPreview && (
-              <div className="sq-card surface-card bg-[#FDF0FA]/70 dark:bg-[#231B24] border border-[#F5D2EE] dark:border-[#422D45] p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="sq-card surface-card bg-[#F7F7F4] dark:bg-[#16161D] p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
                 <div className="flex items-center gap-3 min-w-0">
-                  {clips[0]?.image && (
+                  {(pendingPreview.thumbnail ?? clips[0]?.image) && (
                     <img
-                      src={clips[0].image}
+                      src={pendingPreview.thumbnail ?? clips[0]?.image}
                       alt={pendingPreview.title}
-                      className="h-12 w-16 sq-swatch object-cover shrink-0 bg-[#EBEBE8] dark:bg-[#1B1B22]"
+                      className="h-12 w-18 sq-swatch object-cover shrink-0 bg-[#EBEBE8] dark:bg-[#1B1B22]"
                     />
                   )}
                   <div className="min-w-0">
@@ -444,10 +729,16 @@ export function MuseMediaWorkspace({
                       <span className="text-[13px] font-semibold text-[#141416] dark:text-[#F5F5F7] truncate">
                         {pendingPreview.title}
                       </span>
-                      <Badge tone="mint">Stream Verified (Demo)</Badge>
+                      <Badge tone={pendingPreview.isLiveMeta ? 'mint' : 'blue'}>
+                        {pendingPreview.isLiveMeta ? 'Metadata Fetched' : 'Preview Ready'}
+                      </Badge>
                     </div>
                     <div className="text-[11.5px] font-tabular text-[#60605E] dark:text-[#A4A4B0] truncate">
-                      {pendingPreview.host} · {pendingPreview.quality} · {pendingPreview.format.toUpperCase()} · {pendingPreview.size} · {pendingPreview.duration}
+                      {pendingPreview.provider ?? pendingPreview.host}
+                      {pendingPreview.author ? ` · ${pendingPreview.author}` : ''}
+                      {pendingPreview.quality ? ` · ${pendingPreview.quality}` : ''}
+                      {pendingPreview.format ? ` · ${pendingPreview.format.toUpperCase()}` : ''}
+                      {` · ${pendingPreview.size}`}
                     </div>
                   </div>
                 </div>
@@ -467,47 +758,53 @@ export function MuseMediaWorkspace({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <Select
-                label="Preferred quality"
-                value={quality}
-                onChange={(nextQ) => {
-                  setQuality(nextQ);
-                  if (pendingPreview) {
-                    setPendingPreview({
-                      ...pendingPreview,
-                      quality: nextQ,
-                      size: format === 'audio' ? '9.2 MB' : nextQ === '2160p' ? '124 MB' : '44.8 MB',
-                    });
-                  }
-                }}
-                options={[
-                  { value: '1080p', label: '1080p Full HD' },
-                  { value: '2160p', label: '4K Master (2160p)' },
-                  { value: '720p', label: '720p Lightweight' },
-                ]}
-              />
-              <Select
-                label="Container format"
-                value={format}
-                onChange={(nextF) => {
-                  setFormat(nextF);
-                  if (pendingPreview) {
-                    setPendingPreview({
-                      ...pendingPreview,
-                      format: nextF,
-                      title: inferFilenameFromUrl(pendingPreview.url, nextF),
-                      size: nextF === 'audio' ? '9.2 MB' : quality === '2160p' ? '124 MB' : '44.8 MB',
-                    });
-                  }
-                }}
-                options={[
-                  { value: 'mp4', label: 'MP4 (H.264)' },
-                  { value: 'mov', label: 'MOV (ProRes Proxy)' },
-                  { value: 'audio', label: 'Audio only (M4A)' },
-                ]}
-              />
-            </div>
+            {/* Only show quality & format dropdowns after URL fetch if options exist */}
+            {pendingPreview &&
+              (pendingPreview.availableQualities.length > 0 || pendingPreview.availableFormats.length > 0) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                  {pendingPreview.availableQualities.length > 0 && (
+                    <Select
+                      label="Preferred quality"
+                      variant="recessed"
+                      value={quality}
+                      onChange={(nextQ) => {
+                        setQuality(nextQ);
+                        setPendingPreview((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                quality: nextQ,
+                                size: format === 'audio' ? '9.2 MB' : nextQ === '2160p' ? '124 MB' : '44.8 MB',
+                              }
+                            : prev,
+                        );
+                      }}
+                      options={pendingPreview.availableQualities}
+                    />
+                  )}
+                  {pendingPreview.availableFormats.length > 0 && (
+                    <Select
+                      label="Container format"
+                      variant="recessed"
+                      value={format}
+                      onChange={(nextF) => {
+                        setFormat(nextF);
+                        setPendingPreview((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                format: nextF,
+                                title: inferFilenameFromUrl(prev.url, nextF),
+                                size: nextF === 'audio' ? '9.2 MB' : quality === '2160p' ? '124 MB' : '44.8 MB',
+                              }
+                            : prev,
+                        );
+                      }}
+                      options={pendingPreview.availableFormats}
+                    />
+                  )}
+                </div>
+              )}
 
             <div className="pt-1 space-y-2">
               <div className="text-[11.5px] font-semibold text-[#60605E] dark:text-[#9898A3]">
@@ -536,6 +833,7 @@ export function MuseMediaWorkspace({
                 <DownloadProgress
                   label={`Active transfer · ${activeJob.title} (${activeJob.speed ?? '5.4 MB/s'} · ETA ${activeJob.eta ?? '5s'})`}
                   percent={activeJob.progress}
+                  thumbnail={clips[0]?.image}
                   sizeLabel={`${activeJob.quality} · ${activeJob.format.toUpperCase()} · ${activeJob.size} · Demo simulation`}
                 />
               )}
@@ -575,13 +873,15 @@ export function MuseMediaWorkspace({
                     />
                   ) : (
                     <div className="space-y-2.5">
-                      {filteredJobs.map((job) => (
-                        <div key={job.id} className="space-y-1.5">
+                      {filteredJobs.map((job, idx) => (
+                        <div key={job.id} className="space-y-1">
                           <DownloadQueueItem
                             title={job.title}
                             size={`${job.quality} · ${job.size}`}
                             progress={job.progress}
                             state={job.state}
+                            thumbnail={clips[idx % Math.max(1, clips.length)]?.image}
+                            sourceHost={extractHost(job.url)}
                             onRetry={() => {
                               onDownloadJobsChange((prev) =>
                                 prev.map((j) =>
@@ -801,7 +1101,31 @@ export function MuseMediaWorkspace({
                     </span>
                   </div>
 
-                  {playerTab === 'player' && (
+                  {playerTab === 'player' && selectedClip.mediaUrl && selectedClip.mediaKind === 'video' && (
+                    <div className="sq-media overflow-hidden bg-black ring-1 ring-white/[0.1]">
+                      <video
+                        key={selectedClip.id}
+                        src={selectedClip.mediaUrl}
+                        controls
+                        playsInline
+                        poster={selectedClip.posterDataUrl}
+                        className="w-full max-h-[540px] object-contain bg-black"
+                      />
+                    </div>
+                  )}
+
+                  {playerTab === 'player' && selectedClip.mediaUrl && selectedClip.mediaKind === 'audio' && (
+                    <div className="sq-card surface-card bg-[#111116] p-5 space-y-3 text-center">
+                      <img
+                        src={selectedClip.posterDataUrl ?? selectedClip.image}
+                        alt={selectedClip.title}
+                        className="mx-auto max-h-[200px] sq-in-card-sm object-cover"
+                      />
+                      <audio key={selectedClip.id} src={selectedClip.mediaUrl} controls className="w-full" />
+                    </div>
+                  )}
+
+                  {playerTab === 'player' && (!selectedClip.mediaUrl || selectedClip.mediaKind === 'image') && (
                     <VideoPlayer
                       key={`${selectedClip.id}-${playerVariant}`}
                       src={selectedClip.image}
@@ -1078,6 +1402,9 @@ export function MuseMediaWorkspace({
     if (!clip) return;
     if (action === 'preview') {
       onOpenPlayer(clip.id);
+    } else if (action === 'details') {
+      onSelectMedia(clip.id);
+      setDetailsModalOpen(true);
     } else if (action === 'duplicate') {
       onDuplicateClip?.(clip);
     } else if (action === 'download') {
@@ -1099,6 +1426,43 @@ export function MuseMediaWorkspace({
     }
   };
 
+  const handleOpenEditModal = (item: MediaItemData) => {
+    setEditTarget(item);
+    setEditTitleDraft(item.title);
+    setEditDescDraft(item.description ?? '');
+    setEditCloudDraft(item.cloudSaved ?? true);
+  };
+
+  const handleToggleCloud = (id: string) => {
+    const current = mediaItems.find((m) => m.id === id)?.cloudSaved ?? true;
+    setCloudMap((prev) => ({ ...prev, [id]: !current }));
+    onToast(!current ? 'Saved clip to Cloud' : 'Switched clip to Local only');
+  };
+
+  const sortMenuItems: MenuAction[] = (Object.keys(SORT_LABELS) as CollectionSortOption[]).map((key) => ({
+    id: key,
+    label: SORT_LABELS[key],
+    icon: sortBy === key ? <CheckIcon className="h-3.5 w-3.5 text-[#9E2E8F] dark:text-[#F7C6EE]" /> : undefined,
+    onSelect: () => setSortBy(key),
+  }));
+
+  const modelCards = clips.slice(0, 8).map((c, idx) => ({
+    id: `model-${c.id}`,
+    clipId: c.id,
+    name: ['Ayla Studio', 'Mina Kyoto', 'Sora Daylight', 'Nora Minimal', 'Lina Atelier', 'Hana Coffee', 'Kira Travel', 'Tessa Edit'][idx % 8],
+    role: ['Creator', 'Visual Director', 'B-Roll Host', 'Editorial', 'Lifestyle', 'Studio Lead', 'Travel Film', 'Colorist'][idx % 8],
+    count: `${4 + (idx % 5) * 3} clips`,
+    image: c.image,
+    cloudSaved: idx % 3 !== 2,
+  }));
+
+  const channelCards = sources.slice(0, 4).map((src, idx) => ({
+    ...src,
+    banner: clips[idx % Math.max(1, clips.length)]?.image,
+    color: SOURCE_META_PRESETS[idx % SOURCE_META_PRESETS.length].color,
+    domain: extractHost(src.url),
+  }));
+
   const categoryChips: { id: CategoryFilter; label: string }[] = [
     { id: 'all', label: `All (${clips.length})` },
     { id: 'laptop', label: 'Desk & Tech' },
@@ -1111,42 +1475,73 @@ export function MuseMediaWorkspace({
   const compareClips = clips.filter((c) => selectedIds.includes(c.id));
 
   return (
-    <div className="flex-1 overflow-y-auto scroll-adaptive pb-6">
-      <div className="max-w-[1320px] mx-auto grid grid-cols-1 xl:grid-cols-[1fr_310px] gap-4 items-start">
-        <div className="space-y-3 min-w-0">
-          <div className="sq-block surface-block p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div
-                className="flex-1 min-w-[180px] max-w-[320px]"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && search.trim()) {
-                    const clean = search.trim();
-                    setRecentSearches((prev) => [clean, ...prev.filter((x) => x !== clean)].slice(0, 4));
-                  }
-                }}
-              >
-                <SearchInput
-                  value={search}
-                  onChange={(val) => {
-                    setSearch(val);
+    <div className="flex-1 overflow-y-auto scroll-adaptive pb-5">
+      <div className="max-w-[1380px] mx-auto space-y-2.5 min-w-0">
+        {blockTab === 'clips' && onUploadFiles && (
+          <MediaUploadZone
+            compact
+            onFilesSelected={onUploadFiles}
+            busy={uploadBusy}
+            label="Drop video, audio, or image files to add to Collection"
+          />
+        )}
+        {/* Top Toolbar + Model / Channel Block Tabs (Right details sidebar removed) */}
+        <div className="sq-block surface-block p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+              <Tabs
+                variant="segmented"
+                size="sm"
+                ariaLabel="Collection view section"
+                value={blockTab}
+                onChange={setBlockTab}
+                items={[
+                  { id: 'clips', label: 'Collection', count: filteredItems.length },
+                  { id: 'model', label: 'Model', count: modelCards.length },
+                  { id: 'channel', label: 'Channel', count: channelCards.length },
+                ]}
+              />
+
+              {blockTab === 'clips' && (
+                <div
+                  className="flex-1 min-w-[170px] max-w-[280px]"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && search.trim()) {
+                      const clean = search.trim();
+                      setRecentSearches((prev) => [clean, ...prev.filter((x) => x !== clean)].slice(0, 4));
+                    }
                   }}
-                  placeholder="Search media collection..."
-                  controlSize="sm"
-                />
-              </div>
+                >
+                  <SearchInput
+                    value={search}
+                    onChange={setSearch}
+                    placeholder="Search media collection..."
+                    controlSize="sm"
+                  />
+                </div>
+              )}
+            </div>
+
+            {blockTab === 'clips' && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <Tabs
-                  variant="segmented"
-                  size="sm"
-                  ariaLabel="Collection view state"
-                  value={collectionViewState}
-                  onChange={setCollectionViewState}
-                  items={[
-                    { id: 'ready', label: 'Ready' },
-                    { id: 'loading', label: 'Loading' },
-                    { id: 'error', label: 'Error' },
-                  ]}
-                />
+                {/* Aspect Ratio Switcher: 16:9 / 9:16 / 1:1 */}
+                <div className="inline-flex items-center sq-track surface-track bg-[#ECECE7] dark:bg-[#09090C] p-0.5 gap-0.5">
+                  {(['16:9', '9:16', '1:1'] as CollectionRatio[]).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setAspectRatio(r)}
+                      aria-pressed={aspectRatio === r}
+                      className={`h-7 px-2 sq-tab text-[11px] font-semibold font-tabular cursor-pointer transition-colors ${
+                        aspectRatio === r
+                          ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
+                          : 'text-[#60605E] dark:text-[#A4A4B0] hover:text-[#141416] dark:hover:text-white'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
 
                 <button
                   type="button"
@@ -1155,7 +1550,7 @@ export function MuseMediaWorkspace({
                     setSelectMode((v) => !v);
                     if (selectMode) setSelectedIds([]);
                   }}
-                  className={`inline-flex items-center gap-1.5 sq-btn-sm min-h-[36px] sm:min-h-0 px-3 py-1.5 text-[11.5px] font-semibold cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 sq-btn-sm min-h-[34px] px-3 py-1 text-[11.5px] font-semibold cursor-pointer ${
                     selectMode
                       ? 'btn-tactile-pink bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
                       : 'btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#141416] dark:text-[#F5F5F7]'
@@ -1168,21 +1563,29 @@ export function MuseMediaWorkspace({
                 <button
                   type="button"
                   onClick={() => setDuplicateModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 sq-btn-sm min-h-[36px] sm:min-h-0 px-3 py-1.5 text-[11.5px] font-semibold btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#60605E] dark:text-[#A4A4B0] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 sq-btn-sm min-h-[34px] px-3 py-1 text-[11.5px] font-semibold btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#60605E] dark:text-[#A4A4B0] cursor-pointer"
                 >
                   <CopyCheckIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
-                  <span>Review Duplicates ({duplicates.length})</span>
+                  <span className="hidden sm:inline">Duplicates ({duplicates.length})</span>
+                  <span className="sm:hidden">{duplicates.length}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setSortBy((s) => (s === 'recent' ? 'title' : s === 'title' ? 'used' : 'recent'))}
-                  className="sq-btn-sm min-h-[36px] sm:min-h-0 px-3 py-1.5 text-[11.5px] font-semibold btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#141416] dark:text-[#F5F5F7] capitalize cursor-pointer"
-                >
-                  Sort: {sortBy}
-                </button>
+                {/* Sort Dropdown Menu with Rich Options */}
+                <DropdownMenu
+                  align="right"
+                  items={sortMenuItems}
+                  trigger={
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1.5 sq-btn-sm min-h-[34px] px-3 py-1 text-[11.5px] font-semibold btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#141416] dark:text-[#F5F5F7] cursor-pointer"
+                    >
+                      <SortVerticalIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      <span>Sort: {SORT_LABELS[sortBy]}</span>
+                    </button>
+                  }
+                />
 
-                <div className="inline-flex items-center sq-track surface-track bg-[#ECECE8] dark:bg-[#0B0B0E] p-0.5 gap-0.5">
+                <div className="inline-flex items-center sq-track surface-track bg-[#ECECE7] dark:bg-[#09090C] p-0.5 gap-0.5">
                   <IconButton
                     size="sm"
                     variant={viewMode === 'grid' ? 'pink' : 'ghost'}
@@ -1201,159 +1604,317 @@ export function MuseMediaWorkspace({
                   </IconButton>
                 </div>
               </div>
-            </div>
-
-            {!search.trim() && recentSearches.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="text-[#60605E] dark:text-[#9898A3]">Recent searches:</span>
-                {recentSearches.map((rs) => (
-                  <button
-                    key={rs}
-                    type="button"
-                    onClick={() => setSearch(rs)}
-                    className="sq-chip bg-[#F4F4F2] dark:bg-[#1C1C23] px-2 py-0.5 text-[#141416] dark:text-[#F5F5F7] hover:bg-[#EAEAE5] dark:hover:bg-[#262630] cursor-pointer"
-                  >
-                    {rs}
-                  </button>
-                ))}
-              </div>
             )}
-
-            <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5">
-              {categoryChips.map((chip) => {
-                const active = categoryFilter === chip.id;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setCategoryFilter(chip.id)}
-                    className={`sq-btn-sm min-h-[34px] sm:min-h-0 px-2.5 py-1 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                      active
-                        ? 'btn-tactile-pink bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
-                        : 'btn-tactile-soft bg-[#F4F4F2] dark:bg-[#1C1C23] text-[#60605E] dark:text-[#A4A4B0]'
-                    }`}
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
-          {selectedIds.length > 0 && (
-            <div className="w-full sq-topbar surface-topbar bg-[#141416] dark:bg-[#F5F5F7] text-white dark:text-[#141416] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[12.5px] font-semibold font-tabular">{selectedIds.length} clip(s) selected</span>
-              <div className="flex flex-wrap items-center gap-1.5">
+          {blockTab === 'clips' && !search.trim() && recentSearches.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-[#60605E] dark:text-[#9898A3]">Recent searches:</span>
+              {recentSearches.map((rs) => (
                 <button
+                  key={rs}
                   type="button"
-                  onClick={() => {
-                    onAttachManyToEditor?.(selectedIds);
-                    setSelectedIds([]);
-                    setSelectMode(false);
-                  }}
-                  className="sq-btn-sm min-h-[34px] px-3 text-[11.5px] font-semibold bg-[#EDF485] text-[#141410] cursor-pointer"
+                  onClick={() => setSearch(rs)}
+                  className="sq-chip bg-[#F4F4F2] dark:bg-[#1C1C23] px-2 py-0.5 text-[#141416] dark:text-[#F5F5F7] hover:bg-[#EAEAE5] dark:hover:bg-[#262630] cursor-pointer"
                 >
-                  Attach to Editor
+                  {rs}
                 </button>
-                <button
-                  type="button"
-                  disabled={selectedIds.length < 2}
-                  onClick={() => setCompareModalOpen(true)}
-                  className="inline-flex items-center gap-1 sq-btn-sm min-h-[34px] px-2.5 text-[11.5px] font-semibold bg-white/15 dark:bg-black/10 disabled:opacity-45 cursor-pointer"
-                >
-                  <TransferHorizontalIcon className="h-3.5 w-3.5" />
-                  Compare ({selectedIds.length})
-                </button>
-                {onRemoveClips && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmRemoveOpen(true)}
-                    className="sq-btn-sm min-h-[34px] px-2.5 text-[11.5px] font-semibold bg-[#C9443C] text-white cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setSelectedIds([])}
-                  className="sq-btn-sm min-h-[34px] px-2 text-[11.5px] opacity-80 cursor-pointer"
-                >
-                  Clear
-                </button>
-              </div>
+              ))}
             </div>
           )}
 
-          {collectionViewState === 'loading' ? (
-            <MuseStateNotice kind="loading" title="Loading media collection..." />
-          ) : collectionViewState === 'error' ? (
-            <MuseStateNotice
-              kind="error"
-              title="Unable to reach media catalog"
-              description="Simulated error preview for Collection QA. Click Retry to restore your clips."
-              actionLabel="Retry"
-              onAction={() => setCollectionViewState('ready')}
-            />
-          ) : filteredItems.length === 0 ? (
-            <MuseStateNotice
-              kind="no-results"
-              actionLabel="Reset filters"
-              onAction={() => {
-                setSearch('');
-                setCategoryFilter('all');
-              }}
-            />
-          ) : viewMode === 'grid' ? (
-            <MediaGrid
-              items={filteredItems}
-              selectedIds={selectMode ? selectedIds : selectedClip ? [selectedClip.id] : []}
-              selectable={selectMode}
-              onSelect={(item) => {
-                if (selectMode) toggleSelect(item.id);
-                else onSelectMedia(item.id);
-              }}
-              onToggleFavorite={onToggleFavorite}
-              onAction={handleMediaAction}
-            />
-          ) : (
-            <MediaList
-              items={filteredItems}
-              selectedIds={selectMode ? selectedIds : selectedClip ? [selectedClip.id] : []}
-              onSelect={(item) => {
-                if (selectMode) toggleSelect(item.id);
-                else onSelectMedia(item.id);
-              }}
-              onToggleFavorite={onToggleFavorite}
-              onAction={handleMediaAction}
-            />
+          {blockTab === 'clips' && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5">
+                {categoryChips.map((chip) => {
+                  const active = categoryFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setCategoryFilter(chip.id)}
+                      className={`sq-btn-sm min-h-[32px] sm:min-h-0 px-2.5 py-1 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'btn-tactile-pink bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
+                          : 'btn-tactile-soft bg-[#F4F4F2] dark:bg-[#1C1C23] text-[#60605E] dark:text-[#A4A4B0]'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <Tabs
+                variant="segmented"
+                size="sm"
+                ariaLabel="Collection view state"
+                value={collectionViewState}
+                onChange={setCollectionViewState}
+                items={[
+                  { id: 'ready', label: 'Ready' },
+                  { id: 'loading', label: 'Loading' },
+                  { id: 'error', label: 'Error' },
+                ]}
+              />
+            </div>
           )}
         </div>
 
-        {/* Contextual Media Inspector */}
+        {/* Fixed Dark-Mode Selection Action Bar */}
+        {blockTab === 'clips' && selectedIds.length > 0 && (
+          <div className="w-full sq-topbar bg-[#16161B] dark:bg-[#1E1E28] text-white ring-1 ring-inset ring-black/10 dark:ring-[#F7C6EE]/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-md">
+            <span className="text-[12.5px] font-semibold font-tabular">{selectedIds.length} clip(s) selected</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onAttachManyToEditor?.(selectedIds);
+                  setSelectedIds([]);
+                  setSelectMode(false);
+                }}
+                className="sq-btn-sm min-h-[34px] px-3 text-[11.5px] font-bold bg-[#EDF485] hover:bg-[#E3EC6B] text-[#141410] cursor-pointer transition-colors"
+              >
+                Attach to Editor
+              </button>
+              <button
+                type="button"
+                disabled={selectedIds.length < 2}
+                onClick={() => setCompareModalOpen(true)}
+                className="inline-flex items-center gap-1 sq-btn-sm min-h-[34px] px-2.5 text-[11.5px] font-semibold bg-white/12 hover:bg-white/20 text-white disabled:opacity-40 cursor-pointer transition-colors"
+              >
+                <TransferHorizontalIcon className="h-3.5 w-3.5" />
+                Compare ({selectedIds.length})
+              </button>
+              {onRemoveClips && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmRemoveOpen(true)}
+                  className="sq-btn-sm min-h-[34px] px-2.5 text-[11.5px] font-semibold bg-[#C9443C] hover:bg-[#B83931] text-white cursor-pointer transition-colors"
+                >
+                  Remove
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="sq-btn-sm min-h-[34px] px-2.5 text-[11.5px] text-white/75 hover:text-white hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: COLLECTION CLIPS */}
+        {blockTab === 'clips' && (
+          <div className="space-y-3">
+            {/* Top Pagination */}
+            {collectionViewState === 'ready' && filteredItems.length > 0 && (
+              <PaginationBar
+                page={safePage}
+                totalPages={totalPages}
+                totalItems={filteredItems.length}
+                pageSize={pageSize}
+                onPageChange={setPage}
+              />
+            )}
+
+            {collectionViewState === 'loading' ? (
+              <MuseStateNotice kind="loading" title="Loading media collection..." />
+            ) : collectionViewState === 'error' ? (
+              <MuseStateNotice
+                kind="error"
+                title="Unable to reach media catalog"
+                description="Simulated error preview for Collection QA. Click Retry to restore your clips."
+                actionLabel="Retry"
+                onAction={() => setCollectionViewState('ready')}
+              />
+            ) : filteredItems.length === 0 ? (
+              <MuseStateNotice
+                kind="no-results"
+                actionLabel="Reset filters"
+                onAction={() => {
+                  setSearch('');
+                  setCategoryFilter('all');
+                }}
+              />
+            ) : viewMode === 'grid' ? (
+              <div className="px-0.5 py-0.5">
+                <MediaGrid
+                  items={paginatedItems}
+                  aspectClass={RATIO_CLASS[aspectRatio]}
+                  selectedIds={selectMode ? selectedIds : selectedClip ? [selectedClip.id] : []}
+                  selectable={selectMode}
+                  onSelect={(item) => {
+                    if (selectMode) toggleSelect(item.id);
+                    else {
+                      onSelectMedia(item.id);
+                      setDetailsModalOpen(true);
+                    }
+                  }}
+                  onToggleFavorite={onToggleFavorite}
+                  onToggleCloud={handleToggleCloud}
+                  onEdit={handleOpenEditModal}
+                  onAction={handleMediaAction}
+                />
+              </div>
+            ) : (
+              <MediaList
+                items={paginatedItems}
+                selectedIds={selectMode ? selectedIds : selectedClip ? [selectedClip.id] : []}
+                onSelect={(item) => {
+                  if (selectMode) toggleSelect(item.id);
+                  else {
+                    onSelectMedia(item.id);
+                    setDetailsModalOpen(true);
+                  }
+                }}
+                onToggleFavorite={onToggleFavorite}
+                onToggleCloud={handleToggleCloud}
+                onEdit={handleOpenEditModal}
+                onAction={handleMediaAction}
+              />
+            )}
+
+            {/* Bottom Pagination */}
+            {collectionViewState === 'ready' && filteredItems.length > 0 && (
+              <PaginationBar
+                page={safePage}
+                totalPages={totalPages}
+                totalItems={filteredItems.length}
+                pageSize={pageSize}
+                onPageChange={setPage}
+              />
+            )}
+          </div>
+        )}
+
+        {/* TAB: MODEL (2:3 Vertical Portrait List/Grid) */}
+        {blockTab === 'model' && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 px-0.5 py-0.5">
+            {modelCards.map((m) => (
+              <article
+                key={m.id}
+                onClick={() => {
+                  onSelectMedia(m.clipId);
+                  setDetailsModalOpen(true);
+                }}
+                className="group card-lift sq-card surface-card bg-white dark:bg-[#111116] p-2 space-y-2 cursor-pointer"
+              >
+                <div className="relative aspect-[2/3] w-full sq-in-card-sm overflow-hidden bg-[#1D1D25]">
+                  <img
+                    src={m.image}
+                    alt={m.name}
+                    loading="lazy"
+                    className="card-lift-img h-full w-full object-cover"
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+                  <div className="absolute bottom-2 left-2 right-2 flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-semibold text-white truncate">{m.name}</div>
+                      <div className="text-[10.5px] text-white/75 truncate">{m.role} · {m.count}</div>
+                    </div>
+                    <span
+                      className={`inline-flex h-5 w-5 items-center justify-center sq-chip shrink-0 ${
+                        m.cloudSaved ? 'bg-[#BDE7C8] text-[#122618]' : 'bg-black/55 text-white/80'
+                      }`}
+                    >
+                      {m.cloudSaved ? <CloudCheckIcon className="h-3 w-3" /> : <CloudCrossIcon className="h-3 w-3" />}
+                    </span>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {/* TAB: CHANNEL (Wide 2-column 100:60 cards) */}
+        {blockTab === 'channel' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-0.5 py-0.5">
+            {channelCards.map((ch) => (
+              <article
+                key={ch.id}
+                onClick={() => onToast(`Opened channel "${ch.name}"`)}
+                className="group card-lift sq-card surface-card bg-white dark:bg-[#111116] p-2 space-y-2 cursor-pointer"
+              >
+                <div className="relative aspect-[100/60] w-full sq-in-card-sm overflow-hidden bg-[#1D1D25]">
+                  {ch.banner && (
+                    <img
+                      src={ch.banner}
+                      alt={ch.name}
+                      loading="lazy"
+                      className="card-lift-img h-full w-full object-cover"
+                    />
+                  )}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                    <span
+                      style={{ backgroundColor: ch.color }}
+                      className="inline-flex h-6 w-6 items-center justify-center sq-chip text-[11px] font-bold text-[#141416] shadow-sm"
+                    >
+                      {ch.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="sq-chip bg-black/65 backdrop-blur-xs px-2 py-0.5 text-[10.5px] font-semibold text-white">
+                      {ch.domain}
+                    </span>
+                  </div>
+                  <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-display text-[15px] font-bold text-white truncate">{ch.name}</h4>
+                      <p className="text-[11.5px] text-white/80 truncate">{ch.type} · {ch.itemCount} assets · Synced {ch.lastSynced}</p>
+                    </div>
+                    <SourceAvailabilityIndicator status={ch.status} />
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* On-Demand Clip Details Modal (replaces removed right sidebar) */}
+      <Modal
+        open={detailsModalOpen && Boolean(selectedClip)}
+        onClose={() => setDetailsModalOpen(false)}
+        title={selectedClip ? (clipEdits[selectedClip.id]?.title ?? selectedClip.title) : 'Media Details'}
+        description={selectedClip ? (clipEdits[selectedClip.id]?.description ?? selectedClip.description) : undefined}
+        size="md"
+        footer={
+          selectedClip && (
+            <>
+              <Button size="sm" variant="soft" onClick={() => onOpenPlayer(selectedClip.id)}>
+                Open in Player
+              </Button>
+              <Button
+                size="sm"
+                variant="pastel"
+                onClick={() => {
+                  onAttachToEditor(selectedClip.id);
+                  setDetailsModalOpen(false);
+                }}
+              >
+                Use in Editor
+              </Button>
+            </>
+          )
+        }
+      >
         {selectedClip && (
-          <aside className="sq-inspector surface-inspector p-4 space-y-3.5">
+          <div className="space-y-3.5">
             <div className="aspect-[16/10] w-full sq-media overflow-hidden bg-[#141418]">
               <img
                 src={selectedClip.image}
                 alt={selectedClip.title}
-                loading="lazy"
                 className={`h-full w-full object-cover transition ${
                   collectionVariant === 'grade' ? 'contrast-110 saturate-125' : ''
                 }`}
               />
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                <Badge tone="mint">Media ID: {selectedClip.id}</Badge>
-                {duplicateClipIds.has(selectedClip.id) && <Badge tone="peach">Duplicate Match</Badge>}
-              </div>
-              <h3 className="font-display text-[15px] font-semibold text-[#141416] dark:text-[#F5F5F7]">
-                {selectedClip.title}
-              </h3>
-              <p className="text-[12px] text-[#60605E] dark:text-[#9898A3] mt-0.5">{selectedClip.description}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone="mint">Media ID: {selectedClip.id}</Badge>
+              {duplicateClipIds.has(selectedClip.id) && <Badge tone="peach">Duplicate Match</Badge>}
             </div>
-
             <div className="space-y-1.5">
               <div className="text-[11px] font-semibold text-[#60605E] dark:text-[#9898A3]">Variant Preview</div>
               <MediaVariantSelector
@@ -1365,7 +1926,6 @@ export function MuseMediaWorkspace({
                 ]}
               />
             </div>
-
             <CreativeMetadata
               entries={[
                 { label: 'Media ID', value: selectedClip.id, mono: true },
@@ -1384,17 +1944,63 @@ export function MuseMediaWorkspace({
                 verified: true,
               }}
             />
-            <div className="flex flex-col gap-2 pt-1">
-              <Button size="sm" variant="pastel" onClick={() => onAttachToEditor(selectedClip.id)}>
-                Use in Editor
-              </Button>
-              <Button size="sm" variant="soft" onClick={() => onOpenPlayer(selectedClip.id)}>
-                Open in Player
-              </Button>
-            </div>
-          </aside>
+          </div>
         )}
-      </div>
+      </Modal>
+
+      {/* Edit Clip Info Modal */}
+      <Modal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title="Edit Media Clip"
+        description="Update title, notes, and cloud backup status."
+        size="sm"
+        footer={
+          <>
+            <Button size="sm" variant="ghost" onClick={() => setEditTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="pastel"
+              onClick={() => {
+                if (!editTarget) return;
+                const trimmed = editTitleDraft.trim() || editTarget.title;
+                setClipEdits((prev) => ({
+                  ...prev,
+                  [editTarget.id]: { title: trimmed, description: editDescDraft.trim() },
+                }));
+                setCloudMap((prev) => ({ ...prev, [editTarget.id]: editCloudDraft }));
+                onToast(`Saved changes for "${trimmed}"`);
+                setEditTarget(null);
+              }}
+            >
+              Save Changes
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Input
+            label="Clip Title"
+            value={editTitleDraft}
+            onChange={(e) => setEditTitleDraft(e.target.value)}
+            controlSize="sm"
+          />
+          <Textarea
+            label="Description"
+            value={editDescDraft}
+            onChange={(e) => setEditDescDraft(e.target.value)}
+            rows={3}
+          />
+          <Switch
+            size="sm"
+            checked={editCloudDraft}
+            onChange={setEditCloudDraft}
+            label="Backed up to Cloud"
+          />
+        </div>
+      </Modal>
 
       {/* Compare Selected Clips Modal */}
       <Modal

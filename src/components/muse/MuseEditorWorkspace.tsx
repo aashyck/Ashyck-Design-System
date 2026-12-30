@@ -56,6 +56,18 @@ export function MuseEditorWorkspace({
   onRecordUndoSnapshot,
   onExportPreviewDone,
   onToast,
+  timelineSettingsOpen,
+  onTimelineSettingsOpenChange,
+  timelineExportOpen,
+  onTimelineExportOpenChange,
+  timelineSaveTrigger,
+  onTimelineMetaChange,
+  onOpenExportTab,
+  projectId,
+  initialTimelineDoc,
+  onTimelineDocChange,
+  onUploadFiles,
+  uploadBusy = false,
 }: {
   tab: EditorTab;
   projectTitle: string;
@@ -78,6 +90,18 @@ export function MuseEditorWorkspace({
   onRecordUndoSnapshot?: (label: string) => void;
   onExportPreviewDone?: (summary: string) => void;
   onToast: (msg: string) => void;
+  timelineSettingsOpen?: boolean;
+  onTimelineSettingsOpenChange?: (open: boolean) => void;
+  timelineExportOpen?: boolean;
+  onTimelineExportOpenChange?: (open: boolean) => void;
+  timelineSaveTrigger?: number;
+  onTimelineMetaChange?: (meta: { name: string; saveStatus: 'saved' | 'unsaved'; lastSavedLabel: string }) => void;
+  onOpenExportTab?: () => void;
+  projectId?: string;
+  initialTimelineDoc?: import('../../data/timelineDemoData').TimelineDocumentState;
+  onTimelineDocChange?: (next: import('../../data/timelineDemoData').TimelineDocumentState) => void;
+  onUploadFiles?: (files: File[]) => void;
+  uploadBusy?: boolean;
 }) {
   const [pickerOpen, setPickerOpen] = useState<'media' | 'asset' | 'ref' | 'brand' | null>(null);
   const [localRefs, setLocalRefs] = useState<string[]>([]);
@@ -100,11 +124,37 @@ export function MuseEditorWorkspace({
   );
   const [planLoading, setPlanLoading] = useState(false);
   const [planApproval, setPlanApproval] = useState<ApprovalStatus>('pending-review');
-  const [planSteps, setPlanSteps] = useState([
-    { id: 'ps1', label: '0:00 Hook', status: 'done' as const, duration: '2.4s' },
-    { id: 'ps2', label: '0:06 Screen Proof', status: 'active' as const, duration: '8.2s' },
-    { id: 'ps3', label: '0:15 Style Match', status: 'pending' as const, duration: '6.5s' },
-    { id: 'ps4', label: '0:28 Recap', status: 'pending' as const, duration: '9.0s' },
+  const [planSteps, setPlanSteps] = useState<
+    { id: string; label: string; description: string; status: 'done' | 'active' | 'pending'; duration: string }[]
+  >([
+    {
+      id: 'ps1',
+      label: '0:00 Studio Hook',
+      description: 'Warm daylight opener to anchor attention in the first 2 seconds.',
+      status: 'done',
+      duration: '2.4s',
+    },
+    {
+      id: 'ps2',
+      label: '0:06 Screen Proof',
+      description: 'Cut cleanly into workspace analytics with subtle zoom punch-in.',
+      status: 'active',
+      duration: '8.2s',
+    },
+    {
+      id: 'ps3',
+      label: '0:15 Style Match',
+      description: 'Sync soft pastel callouts and Outfit captions to the beat.',
+      status: 'pending',
+      duration: '6.5s',
+    },
+    {
+      id: 'ps4',
+      label: '0:28 Recap & CTA',
+      description: 'Close with a clean summary card and daylight studio outro.',
+      status: 'pending',
+      duration: '9.0s',
+    },
   ]);
   const planTimerRef = useRef<number | null>(null);
 
@@ -165,10 +215,34 @@ export function MuseEditorWorkspace({
       setPlanLoading(false);
       setPlanApproval('pending-review');
       setPlanSteps([
-        { id: 'ps1', label: '0:00 Studio Hook', status: 'done', duration: '2.4s' },
-        { id: 'ps2', label: '0:06 Proof Cutaway', status: 'done', duration: '7.6s' },
-        { id: 'ps3', label: '0:14 Style Overlay', status: 'active', duration: '6.8s' },
-        { id: 'ps4', label: '0:24 Recap & Save', status: 'pending', duration: '11.2s' },
+        {
+          id: 'ps1',
+          label: '0:00 Studio Hook',
+          description: 'Warm daylight opener to anchor attention in the first 2 seconds.',
+          status: 'done',
+          duration: '2.4s',
+        },
+        {
+          id: 'ps2',
+          label: '0:06 Proof Cutaway',
+          description: 'Showcase live metrics and quick pacing cuts to build credibility.',
+          status: 'done',
+          duration: '7.6s',
+        },
+        {
+          id: 'ps3',
+          label: '0:14 Style Overlay',
+          description: 'Layer pastel caption highlights aligned with Outfit Display.',
+          status: 'active',
+          duration: '6.8s',
+        },
+        {
+          id: 'ps4',
+          label: '0:24 Recap & Save',
+          description: 'Wrap with a crisp key takeaway frame and gentle fade out.',
+          status: 'pending',
+          duration: '11.2s',
+        },
       ]);
       onToast('Generated 4-beat Demo Plan outline');
     }, 500);
@@ -207,6 +281,29 @@ export function MuseEditorWorkspace({
 
   const acceptedCuesCount = Object.values(cueDecisions).filter((v) => v === 'accepted').length;
   const dismissedCuesCount = Object.values(cueDecisions).filter((v) => v === 'dismissed').length;
+
+  const formatAssetTitle = (raw: string) =>
+    raw
+      .replace(/\.[^/.]+$/, '')
+      .replace(/[-_]+/g, ' ')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+  const linkedRefs = sharedRefs.filter((r) => pickedRefs.includes(r.id));
+  const primaryRef = linkedRefs[0] ?? sharedRefs[0];
+  const linkedAssets = attachedAssetNames.map((name) => {
+    const found = sharedAssets.find((a) => a.name === name);
+    return { name, title: formatAssetTitle(name), asset: found };
+  });
+  const primaryAsset = linkedAssets[0];
+  const briefClip = attachedClips[0] ?? clips[0];
+
+  const brandColorPalette = [
+    { id: 'c1', name: 'Pastel Pink', hex: '#F7C6EE' },
+    { id: 'c2', name: 'Pastel Yellow', hex: '#EDF485' },
+    { id: 'c3', name: 'Soft Mint', hex: '#BDE7C8' },
+  ];
+  const activeBrandSwatches = brandColorPalette.filter((c) => pickedColors.includes(c.id));
+  const displaySwatches = activeBrandSwatches.length > 0 ? activeBrandSwatches : brandColorPalette.slice(0, 2);
 
   const SharedResourceStrip = (
     <div className="sq-card surface-card bg-[#F7F7F5] dark:bg-[#111115] p-3.5 space-y-2.5">
@@ -252,11 +349,11 @@ export function MuseEditorWorkspace({
               key={`att-a-${name}`}
               className="inline-flex items-center gap-1 sq-chip bg-white dark:bg-[#1B1B22] px-2 py-0.5 text-[11px] font-medium text-[#141416] dark:text-[#F5F5F7]"
             >
-              <span>Asset: {name}</span>
+              <span>Asset: {formatAssetTitle(name)}</span>
               {onAttachAssetNames && (
                 <button
                   type="button"
-                  aria-label={`Detach ${name}`}
+                  aria-label={`Detach ${formatAssetTitle(name)}`}
                   onClick={() => {
                     onRecordUndoSnapshot?.(`Detach ${name}`);
                     onAttachAssetNames(attachedAssetNames.filter((x) => x !== name));
@@ -296,8 +393,20 @@ export function MuseEditorWorkspace({
   );
 
   return (
-    <div className="flex-1 overflow-y-auto scroll-adaptive pb-4">
-      <div className={`${tab === 'timeline' ? 'w-full max-w-none' : 'max-w-[1200px]'} mx-auto space-y-4`}>
+    <div
+      className={
+        tab === 'timeline'
+          ? 'flex-1 min-h-0 flex flex-col lg:overflow-hidden overflow-y-auto scroll-adaptive'
+          : 'flex-1 overflow-y-auto scroll-adaptive pb-4'
+      }
+    >
+      <div
+        className={`${
+          tab === 'timeline'
+            ? 'w-full max-w-none flex-1 min-h-0 flex flex-col'
+            : 'max-w-[1200px] mx-auto space-y-4'
+        }`}
+      >
         {tab !== 'timeline' && SharedResourceStrip}
 
         {/* ------------------------------------------------------------------
@@ -351,13 +460,15 @@ export function MuseEditorWorkspace({
                       key={c.id}
                       type="button"
                       onClick={() => setFocusedClipId(c.id)}
-                      className={`text-left sq-card surface-card p-2.5 flex items-center gap-3 cursor-pointer transition ${
+                      className={`group card-lift text-left sq-card surface-card p-2.5 flex items-center gap-3 cursor-pointer ${
                         active
-                          ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE]'
+                          ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]'
                           : 'bg-[#FAF9F7] dark:bg-[#111115]'
                       }`}
                     >
-                      <img src={c.image} alt={c.title} loading="lazy" className="h-12 w-16 sq-swatch object-cover shrink-0" />
+                      <div className="h-12 w-16 sq-swatch overflow-hidden shrink-0">
+                        <img src={c.image} alt={c.title} loading="lazy" className="card-lift-img h-full w-full object-cover" />
+                      </div>
                       <div className="min-w-0">
                         <div className="text-[12.5px] font-semibold text-[#141416] dark:text-[#F5F5F7] truncate">{c.title}</div>
                         <div className="text-[11px] font-tabular text-[#60605E] dark:text-[#9898A3]">{c.duration} · {c.resolution}</div>
@@ -425,7 +536,7 @@ export function MuseEditorWorkspace({
                           key={line.id}
                           className={`sq-in-card-sm bg-white dark:bg-[#18181F] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px] ${
                             decision === 'accepted'
-                              ? 'ring-1 ring-[#BDE7C8]'
+                              ? 'ring-1 ring-inset ring-[#BDE7C8]'
                               : decision === 'dismissed'
                                 ? 'opacity-55'
                                 : ''
@@ -527,98 +638,167 @@ export function MuseEditorWorkspace({
               </Button>
             </div>
 
-            <div className="sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
-              <img
-                src={attachedClips[0]?.image ?? 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&auto=format&fit=crop&q=80'}
-                alt="Creative Brief Thumbnail"
-                className="h-16 w-24 sm:h-20 sm:w-28 sq-swatch object-cover shrink-0 shadow-sm"
-              />
+            {/* Creative Brief — anchored with compact thumbnail preview + title */}
+            <div className="group card-lift-subtle sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-4 flex flex-col sm:flex-row items-stretch sm:items-start gap-4">
+              <div className="flex sm:flex-col items-center sm:items-start gap-3 sm:gap-2 shrink-0 sm:w-[152px]">
+                {briefClip?.image ? (
+                  <div className="h-16 w-24 sm:h-[88px] sm:w-full sq-swatch overflow-hidden shrink-0 ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.08]">
+                    <img
+                      src={briefClip.image}
+                      alt={briefClip.title}
+                      className="card-lift-img h-full w-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-16 w-24 sm:h-[88px] sm:w-full sq-swatch bg-[#ECEBE6] dark:bg-[#1B1B22] shrink-0" />
+                )}
+                <div className="min-w-0 leading-snug">
+                  <div className="text-[12.5px] font-semibold text-[#141416] dark:text-[#F5F5F7] truncate max-w-[180px] sm:max-w-[152px]">
+                    {briefClip?.title ?? projectTitle}
+                  </div>
+                  <div className="text-[11px] text-[#60605E] dark:text-[#9898A3] font-tabular">
+                    {briefClip ? `${briefClip.duration} · ${briefClip.resolution}` : 'Lead frame preview'}
+                  </div>
+                </div>
+              </div>
               <div className="flex-1 min-w-0">
                 <Textarea
                   label="Creative Brief &amp; Story Angle"
                   value={brief}
                   onChange={(e) => setBrief(e.target.value)}
-                  rows={2}
-                  helperText="Frames the simulated 4-beat workflow outline and pacing cues below."
+                  rows={3}
+                  helperText="Frames the 4-beat workflow outline and pacing cues below."
                 />
               </div>
             </div>
 
+            {/* Reference / Brand / Asset Cards — rich previews + tactile recessed buttons */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="h-6 w-6 sq-mini bg-[#B0E0F7] dark:bg-[#1C2C38] flex items-center justify-center text-[11px] font-bold text-[#102530] dark:text-[#B0E0F7]">
-                    Ref
-                  </span>
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-[#141416] dark:text-[#F5F5F7]">Inspiration References</div>
-                    <p className="text-[11px] text-[#60605E] dark:text-[#9898A3]">
-                      {pickedRefs.length > 0 ? `${pickedRefs.length} reference(s) linked` : 'No references linked yet'}
-                    </p>
+              {/* Inspiration References Card */}
+              <div className="group card-lift sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-4 flex flex-col justify-between gap-3">
+                <div className="space-y-2.5">
+                  <div className="flex items-start gap-3">
+                    {primaryRef?.src ? (
+                      <div className="h-12 w-16 sq-swatch overflow-hidden shrink-0 ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.08]">
+                        <img
+                          src={primaryRef.src}
+                          alt={primaryRef.title}
+                          className="card-lift-img h-full w-full object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <span className="h-12 w-16 sq-swatch bg-[#B0E0F7] dark:bg-[#1C2C38] flex items-center justify-center text-[11px] font-bold text-[#102530] dark:text-[#B0E0F7] shrink-0">
+                        Ref
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[12.5px] font-semibold text-[#141416] dark:text-[#F5F5F7] truncate">
+                          {linkedRefs.length > 0 ? primaryRef?.title : 'Inspiration References'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#60605E] dark:text-[#9898A3] line-clamp-2 mt-0.5 leading-snug">
+                        {linkedRefs.length > 0
+                          ? `${linkedRefs.length} mood reference${linkedRefs.length > 1 ? 's' : ''} · ${primaryRef?.category ?? 'Lighting & framing'} cues.`
+                          : 'Link visual boards for pacing, lighting, and framing cues.'}
+                      </p>
+                    </div>
                   </div>
                 </div>
-                <div className="flex gap-1.5 pt-1">
+                <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => setPickerOpen('ref')}
-                    className="flex-1 sq-btn-sm h-8 px-2.5 text-[11.5px] font-semibold shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)] bg-[#EFEEEA] dark:bg-[#111115] text-[#141416] dark:text-[#F5F5F7] hover:bg-[#E5E4E0] dark:hover:bg-[#1A1A22] cursor-pointer"
+                    className="flex-1 sq-btn-sm h-8 px-3 text-[11.5px] font-semibold btn-recessed cursor-pointer"
                   >
                     Pick Refs
                   </button>
                   <button
                     type="button"
                     onClick={onGoToLibrary}
-                    className="flex-1 sq-btn-sm h-8 px-2.5 text-[11.5px] font-semibold shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)] bg-[#EFEEEA] dark:bg-[#111115] text-[#141416] dark:text-[#F5F5F7] hover:bg-[#E5E4E0] dark:hover:bg-[#1A1A22] cursor-pointer"
+                    className="flex-1 sq-btn-sm h-8 px-3 text-[11.5px] font-semibold btn-recessed cursor-pointer"
                   >
                     Library
                   </button>
                 </div>
               </div>
 
-              <div className="sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="h-6 w-6 sq-mini bg-[#F7C6EE] dark:bg-[#321C2F] flex items-center justify-center text-[11px] font-bold text-[#160C15] dark:text-[#F7C6EE]">
-                    Br
-                  </span>
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-[#141416] dark:text-[#F5F5F7]">Brand Direction</div>
-                    <p className="text-[11px] text-[#60605E] dark:text-[#9898A3]">
-                      Logo: {pickedLogo} · {pickedColors.length} tokens
+              {/* Brand Direction Card */}
+              <div className="group card-lift sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-4 flex flex-col justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="h-12 w-16 sq-swatch bg-white dark:bg-[#1A1A22] ring-1 ring-black/[0.06] dark:ring-white/[0.08] p-1.5 flex flex-col justify-between shrink-0">
+                    <div className="flex items-center gap-1">
+                      <span className="h-2.5 w-2.5 sq-mini bg-[#F7C6EE] -rotate-6 block" />
+                      <span className="h-2.5 w-2.5 sq-mini bg-[#EDF485] rotate-6 -ml-1 block" />
+                    </div>
+                    <div className="flex items-center gap-0.5">
+                      {displaySwatches.map((sw) => (
+                        <span
+                          key={sw.id}
+                          style={{ backgroundColor: sw.hex }}
+                          className="h-2.5 flex-1 rounded-[3px] ring-1 ring-black/[0.06]"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12.5px] font-semibold text-[#141416] dark:text-[#F5F5F7] truncate">
+                      Brand Direction
+                    </div>
+                    <p className="text-[11px] text-[#60605E] dark:text-[#9898A3] line-clamp-2 mt-0.5 leading-snug">
+                      {`${pickedLogo.charAt(0).toUpperCase()}${pickedLogo.slice(1)} mark · ${pickedColors.length} pastel tokens & Outfit type.`}
                     </p>
                   </div>
                 </div>
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setPickerOpen('brand')}
-                    className="w-full sq-btn-sm h-8 px-2.5 text-[11.5px] font-semibold shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)] bg-[#EFEEEA] dark:bg-[#111115] text-[#141416] dark:text-[#F5F5F7] hover:bg-[#E5E4E0] dark:hover:bg-[#1A1A22] cursor-pointer"
-                  >
-                    Adjust brand
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen('brand')}
+                  className="w-full sq-btn-sm h-8 px-3 text-[11.5px] font-semibold btn-recessed cursor-pointer"
+                >
+                  Adjust brand
+                </button>
               </div>
 
-              <div className="sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="h-6 w-6 sq-mini bg-[#EDF485] dark:bg-[#2A2C18] flex items-center justify-center text-[11px] font-bold text-[#141410] dark:text-[#EDF485]">
-                    Ast
-                  </span>
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-[#141416] dark:text-[#F5F5F7]">Project Assets</div>
-                    <p className="text-[11px] text-[#60605E] dark:text-[#9898A3] truncate max-w-[170px]">
-                      {attachedAssetNames.length > 0 ? attachedAssetNames.join(', ') : 'No assets attached'}
+              {/* Project Assets Card */}
+              <div className="group card-lift sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-4 flex flex-col justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  {primaryAsset?.asset?.src ? (
+                    <div className="h-12 w-16 sq-swatch overflow-hidden shrink-0 ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.08]">
+                      <img
+                        src={primaryAsset.asset.src}
+                        alt={primaryAsset.title}
+                        className="card-lift-img h-full w-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <span className="h-12 w-16 sq-swatch bg-[#EDF485] dark:bg-[#2A2C18] flex items-center justify-center text-[11px] font-bold text-[#141410] dark:text-[#EDF485] shrink-0">
+                      Ast
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12.5px] font-semibold text-[#141416] dark:text-[#F5F5F7] truncate">
+                      {primaryAsset ? primaryAsset.title : 'Project Assets'}
+                    </div>
+                    <p className="text-[11px] text-[#60605E] dark:text-[#9898A3] line-clamp-2 mt-0.5 leading-snug">
+                      {primaryAsset
+                        ? [
+                            primaryAsset.asset?.dimensions,
+                            primaryAsset.asset?.size,
+                            linkedAssets.length > 1 ? `+${linkedAssets.length - 1} more` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || 'Ready for timeline overlay & framing.'
+                        : 'Attach daylight stills, overlays, or audio masters from Library.'}
                     </p>
                   </div>
                 </div>
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setPickerOpen('asset')}
-                    className="w-full sq-btn-sm h-8 px-2.5 text-[11.5px] font-semibold shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)] bg-[#EFEEEA] dark:bg-[#111115] text-[#141416] dark:text-[#F5F5F7] hover:bg-[#E5E4E0] dark:hover:bg-[#1A1A22] cursor-pointer"
-                  >
-                    Attach asset
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen('asset')}
+                  className="w-full sq-btn-sm h-8 px-3 text-[11.5px] font-semibold btn-recessed cursor-pointer"
+                >
+                  Attach asset
+                </button>
               </div>
             </div>
 
@@ -626,60 +806,100 @@ export function MuseEditorWorkspace({
               <MuseStateNotice kind="loading" title="Building 4-beat creative outline (Demo)..." />
             ) : (
               <div className="space-y-3">
-                <div className="sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-4 space-y-3">
+                <div className="sq-card surface-card bg-[#FAF9F7] dark:bg-[#111115] p-4 space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-display text-[14px] font-semibold text-[#141416] dark:text-[#F5F5F7]">
-                      Beat Workflow Outline
-                    </h3>
+                    <div>
+                      <h3 className="font-display text-[14px] font-semibold text-[#141416] dark:text-[#F5F5F7]">
+                        Beat Workflow Outline
+                      </h3>
+                      <p className="text-[11.5px] text-[#60605E] dark:text-[#9898A3]">
+                        Visual story beats synced with your selected clips and brand pacing.
+                      </p>
+                    </div>
                     <Badge tone="pink">4 Beats · 26.1s est.</Badge>
                   </div>
                   <TaskStepTracker steps={planSteps} />
 
-                  <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] space-y-1.5">
-                    <div className="text-[11px] font-semibold text-[#60605E] dark:text-[#9898A3]">
+                  <div className="pt-2.5 border-t border-black/[0.06] dark:border-white/[0.06] space-y-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-[#60605E] dark:text-[#9898A3]">
                       Edit or Reorder Story Beats
                     </div>
-                    {planSteps.map((step, idx) => (
-                      <div key={step.id} className="flex items-center gap-2">
-                        <span className="w-6 text-center font-mono text-[11px] font-bold text-[#60605E] dark:text-[#9898A3]">
-                          {idx + 1}
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <Input
-                            value={step.label}
-                            onChange={(e) => {
-                              const nextVal = e.target.value;
-                              setPlanSteps((prev) =>
-                                prev.map((s) => (s.id === step.id ? { ...s, label: nextVal } : s)),
-                              );
-                            }}
-                            aria-label={`Beat ${idx + 1} label`}
-                            controlSize="sm"
-                          />
+                    {planSteps.map((step, idx) => {
+                      const thumbClip = clips[idx % Math.max(1, clips.length)];
+                      const statusTone =
+                        step.status === 'done'
+                          ? 'bg-[#BDE7C8] text-[#122618]'
+                          : step.status === 'active'
+                            ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15]'
+                            : 'bg-[#ECECE8] dark:bg-[#22222A] text-[#60605E] dark:text-[#9898A3]';
+                      return (
+                        <div
+                          key={step.id}
+                          className="group card-lift-subtle sq-in-card-sm bg-white dark:bg-[#18181F] p-2.5 flex items-center gap-3 ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.05]"
+                        >
+                          <div className="relative h-12 w-[72px] sm:w-20 shrink-0">
+                            {thumbClip?.image ? (
+                              <div className="h-full w-full sq-swatch overflow-hidden ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.08]">
+                                <img
+                                  src={thumbClip.image}
+                                  alt={step.label}
+                                  loading="lazy"
+                                  className="card-lift-img h-full w-full object-cover"
+                                />
+                              </div>
+                            ) : (
+                              <div className="h-full w-full sq-swatch bg-[#ECEBE6] dark:bg-[#22222A]" />
+                            )}
+                            <span
+                              className={`absolute -top-1 -left-1 inline-flex h-5 w-5 items-center justify-center sq-mini text-[10px] font-bold font-tabular shadow-sm ${statusTone}`}
+                            >
+                              {idx + 1}
+                            </span>
+                          </div>
+
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <Input
+                              value={step.label}
+                              onChange={(e) => {
+                                const nextVal = e.target.value;
+                                setPlanSteps((prev) =>
+                                  prev.map((s) => (s.id === step.id ? { ...s, label: nextVal } : s)),
+                                );
+                              }}
+                              aria-label={`Beat ${idx + 1} label`}
+                              controlSize="sm"
+                            />
+                            <p className="text-[11px] text-[#60605E] dark:text-[#9898A3] truncate px-0.5">
+                              {step.description}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <span className="text-[11px] font-semibold font-tabular text-[#60605E] dark:text-[#9898A3] w-10 text-right mr-0.5">
+                              {step.duration}
+                            </span>
+                            <IconButton
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Move beat ${idx + 1} up`}
+                              disabled={idx === 0}
+                              onClick={() => handleMovePlanStep(idx, -1)}
+                            >
+                              <AltArrowUpIcon className="h-3.5 w-3.5" />
+                            </IconButton>
+                            <IconButton
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Move beat ${idx + 1} down`}
+                              disabled={idx === planSteps.length - 1}
+                              onClick={() => handleMovePlanStep(idx, 1)}
+                            >
+                              <AltArrowDownIcon className="h-3.5 w-3.5" />
+                            </IconButton>
+                          </div>
                         </div>
-                        <span className="text-[11px] font-tabular text-[#60605E] dark:text-[#9898A3] w-10 text-right shrink-0">
-                          {step.duration}
-                        </span>
-                        <IconButton
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Move beat ${idx + 1} up`}
-                          disabled={idx === 0}
-                          onClick={() => handleMovePlanStep(idx, -1)}
-                        >
-                          <AltArrowUpIcon className="h-3.5 w-3.5" />
-                        </IconButton>
-                        <IconButton
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Move beat ${idx + 1} down`}
-                          disabled={idx === planSteps.length - 1}
-                          onClick={() => handleMovePlanStep(idx, 1)}
-                        >
-                          <AltArrowDownIcon className="h-3.5 w-3.5" />
-                        </IconButton>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -705,7 +925,22 @@ export function MuseEditorWorkspace({
          * 3. Editor -> Timeline (Frontend UI Demonstration Workspace)
          * ------------------------------------------------------------------ */}
         {tab === 'timeline' && (
-          <MuseTimelineEditor onToast={onToast} />
+          <MuseTimelineEditor
+            projectId={projectId}
+            initialDoc={initialTimelineDoc}
+            onDocChange={onTimelineDocChange}
+            uploadedClips={clips.filter((c) => c.hasLocalBlob)}
+            onUploadFiles={onUploadFiles}
+            uploadBusy={uploadBusy}
+            onToast={onToast}
+            onOpenExportTab={onOpenExportTab}
+            settingsModalOpen={timelineSettingsOpen}
+            onSettingsModalOpenChange={onTimelineSettingsOpenChange}
+            exportModalOpen={timelineExportOpen}
+            onExportModalOpenChange={onTimelineExportOpenChange}
+            saveTrigger={timelineSaveTrigger}
+            onMetaChange={onTimelineMetaChange}
+          />
         )}
 
         {/* ------------------------------------------------------------------
@@ -776,9 +1011,9 @@ export function MuseEditorWorkspace({
                         setExportDest(preset.dest);
                         onToast(`Applied preset "${preset.label}"`);
                       }}
-                      className={`text-left sq-card surface-card p-3 cursor-pointer transition ${
+                      className={`card-lift text-left sq-card surface-card p-3 cursor-pointer ${
                         active
-                          ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE]'
+                          ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]'
                           : 'bg-[#FAF9F7] dark:bg-[#111115]'
                       }`}
                     >
@@ -790,63 +1025,51 @@ export function MuseEditorWorkspace({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="space-y-1.5">
-                <span className="text-[12px] font-medium text-[#141416] dark:text-[#E8E8EE]">Resolution</span>
-                <div className="shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)] bg-[#EFEEEA] dark:bg-[#111115] sq-control p-1">
-                  <Select
-                    value={exportRes}
-                    onChange={setExportRes}
-                    options={[
-                      { value: '2160p', label: '4K UHD (2160p)' },
-                      { value: '1080p', label: '1080p Full HD' },
-                      { value: '720p', label: '720p Draft' },
-                    ]}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <span className="text-[12px] font-medium text-[#141416] dark:text-[#E8E8EE]">Frame Rate</span>
-                <div className="shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)] bg-[#EFEEEA] dark:bg-[#111115] sq-control p-1">
-                  <Select
-                    value={exportFps}
-                    onChange={setExportFps}
-                    options={[
-                      { value: '24', label: '24 fps (Cinema)' },
-                      { value: '30', label: '30 fps (Standard)' },
-                      { value: '60', label: '60 fps (Smooth)' },
-                    ]}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <span className="text-[12px] font-medium text-[#141416] dark:text-[#E8E8EE]">Format</span>
-                <div className="shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)] bg-[#EFEEEA] dark:bg-[#111115] sq-control p-1">
-                  <Select
-                    value={exportFormat}
-                    onChange={setExportFormat}
-                    options={[
-                      { value: 'mp4', label: 'MP4 (H.264)' },
-                      { value: 'mov', label: 'MOV (ProRes)' },
-                      { value: 'webm', label: 'WebM (VP9)' },
-                    ]}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <span className="text-[12px] font-medium text-[#141416] dark:text-[#E8E8EE]">Quality Preset</span>
-                <div className="shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)] bg-[#EFEEEA] dark:bg-[#111115] sq-control p-1">
-                  <Select
-                    value={exportQuality}
-                    onChange={setExportQuality}
-                    options={[
-                      { value: 'master', label: 'Master Archive' },
-                      { value: 'balanced', label: 'Balanced Creator' },
-                      { value: 'web', label: 'Web Lightweight' },
-                    ]}
-                  />
-                </div>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+              <Select
+                label="Resolution"
+                variant="recessed"
+                value={exportRes}
+                onChange={setExportRes}
+                options={[
+                  { value: '2160p', label: '4K UHD (2160p)' },
+                  { value: '1080p', label: '1080p Full HD' },
+                  { value: '720p', label: '720p Draft' },
+                ]}
+              />
+              <Select
+                label="Frame Rate"
+                variant="recessed"
+                value={exportFps}
+                onChange={setExportFps}
+                options={[
+                  { value: '24', label: '24 fps (Cinema)' },
+                  { value: '30', label: '30 fps (Standard)' },
+                  { value: '60', label: '60 fps (Smooth)' },
+                ]}
+              />
+              <Select
+                label="Format"
+                variant="recessed"
+                value={exportFormat}
+                onChange={setExportFormat}
+                options={[
+                  { value: 'mp4', label: 'MP4 (H.264)' },
+                  { value: 'mov', label: 'MOV (ProRes)' },
+                  { value: 'webm', label: 'WebM (VP9)' },
+                ]}
+              />
+              <Select
+                label="Quality Preset"
+                variant="recessed"
+                value={exportQuality}
+                onChange={setExportQuality}
+                options={[
+                  { value: 'master', label: 'Master Archive' },
+                  { value: 'balanced', label: 'Balanced Creator' },
+                  { value: 'web', label: 'Web Lightweight' },
+                ]}
+              />
             </div>
 
             <Accordion
@@ -855,9 +1078,10 @@ export function MuseEditorWorkspace({
                   id: 'adv-export',
                   title: 'Advanced Output Settings (Preview Only)',
                   content: (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1.5">
                       <Select
                         label="Audio Sample Rate"
+                        variant="recessed"
                         value={audioRate}
                         onChange={setAudioRate}
                         options={[
@@ -904,9 +1128,9 @@ export function MuseEditorWorkspace({
                       key={d.id}
                       type="button"
                       onClick={() => setExportDest(d.id)}
-                      className={`text-left sq-card surface-card p-3.5 cursor-pointer transition ${
+                      className={`card-lift text-left sq-card surface-card p-3.5 cursor-pointer ${
                         active
-                          ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-2 ring-[#F9B4ED] dark:ring-[#F7C6EE]'
+                          ? 'bg-[#FDF0FA] dark:bg-[#231B24] ring-2 ring-inset ring-[#F9B4ED] dark:ring-[#F7C6EE]'
                           : 'bg-[#FAF9F7] dark:bg-[#111115]'
                       }`}
                     >
