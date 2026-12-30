@@ -1,0 +1,56 @@
+{
+  "name": "ashyck-design-system",
+  "displayName": "Ashyck Design System (Studio Pastel / Muse Space)",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/aashyck/Ashyck-Design-System",
+  "entry": "SKILL.md",
+  "stack": {
+    "framework": "React 19 + Vite 8",
+    "language": "TypeScript",
+    "styling": "Tailwind CSS v4 (@tailwindcss/vite)",
+    "icons": "@solar-icons/react (primary in ds/ and muse/); lucide-react installed for legacy root views",
+    "animation": "CSS keyframes + transitions; framer-motion installed in package.json",
+    "server": "Express (server.ts)"
+  },
+  "inventory": {
+    "dsBarrelModules": 21,
+    "dsNonBarrelModules": 6,
+    "museWorkspaceModules": 10,
+    "timelineModules": 7,
+    "rootLegacyModules": 14,
+    "dataModules": 3,
+    "utilityModules": 2
+  },
+  "references": [
+    "references/design-foundation.md",
+    "references/design-tokens.md",
+    "references/typography-and-color.md",
+    "references/component-catalog.md",
+    "references/component-usage.md",
+    "references/layout-and-navigation.md",
+    "references/responsive-system.md",
+    "references/interaction-patterns.md",
+    "references/animation-and-gradients.md",
+    "references/media-components.md",
+    "references/photo-editing-components.md",
+    "references/creative-library-components.md",
+    "references/brand-system.md",
+    "references/timeline-components.md",
+    "references/accessibility.md",
+    "references/theme-system.md",
+    "references/muse-integration.md",
+    "references/anti-patterns.md"
+  ],
+  "examples": [
+    "examples/basic-component-usage.md",
+    "examples/page-composition.md",
+    "examples/responsive-layout.md",
+    "examples/media-workspace.md",
+    "examples/creative-workspace.md",
+    "examples/timeline-workspace.md"
+  ],
+  "assets": [
+    "assets/tokens.json"
+  ]
+}
