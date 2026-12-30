@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Studio Pastel — AI Video Editor &amp; Design System</title>
+    <meta
+      name="description"
+      content="A hybrid dark studio and crisp white inspector AI video editor prototype featuring a complete interactive soft pastel design system."
+    />
+    <meta property="og:title" content="Studio Pastel — AI Video Editor &amp; Design System" />
+    <meta
+      property="og:description"
+      content="A hybrid dark studio and crisp white inspector AI video editor prototype featuring a complete interactive soft pastel design system."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      try {
+        var saved = localStorage.getItem('studio-pastel-theme');
+        if (saved !== 'light') document.documentElement.classList.add('dark');
+        var savedSurface = localStorage.getItem('studio-pastel-surface');
+        document.documentElement.dataset.surface = savedSurface === 'outlined' ? 'outlined' : 'borderless';
+      } catch (e) {
+        document.documentElement.classList.add('dark');
+        document.documentElement.dataset.surface = 'borderless';
+      }
+    </script>
+  </head>
+  <body class="antialiased selection:bg-[#F7C6EE] selection:text-[#121214]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

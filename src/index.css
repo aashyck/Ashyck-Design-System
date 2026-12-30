@@ -1,0 +1,694 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Dark Studio Shell */
+  --color-shell-outer: #08080a;
+  --color-shell-canvas: #0e0e12;
+  --color-shell-panel: #141418;
+  --color-shell-inspector: #19191f;
+  --color-shell-track: #0b0b0e;
+  --color-shell-hover: #222228;
+  --color-shell-border: #26262e;
+
+  /* Light Studio Shell — flat, crisp neutral daylight (zero muddy haze) */
+  --color-light-outer: #efefed;
+  --color-light-canvas: #f7f7f5;
+  --color-light-panel: #ffffff;
+  --color-light-track: #f2f2ef;
+  --color-light-hover: #e8e8e4;
+  --color-light-border: #e2e2dd;
+
+  /* Soft Pastel Brand & Accents */
+  --color-pastel-pink: #f7c6ee;
+  --color-pastel-pink-hover: #f2b0e5;
+  --color-pastel-yellow: #edf485;
+  --color-pastel-yellow-hover: #e3ec6b;
+  --color-pastel-blue: #b0e0f7;
+  --color-pastel-mint: #bde7c8;
+  --color-pastel-peach: #fcd5b5;
+  --color-pastel-lavender: #dcc9f7;
+
+  /* Text Tokens */
+  --color-ink-dark-primary: #f5f5f7;
+  --color-ink-dark-muted: #9898a3;
+  --color-ink-light-primary: #141416;
+  --color-ink-light-muted: #60605e;
+
+  /* Typography */
+  --font-sans: "Outfit", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Outfit", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "Outfit", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* --------------------------------------------------------------------------
+ * Strictly Isolated Light vs Dark Mode Variables
+ * Using :root:not(.dark) guarantees Light tokens can NEVER leak into Dark Mode.
+ * -------------------------------------------------------------------------- */
+:root:not(.dark) {
+  color-scheme: light;
+  --bg-page: #efefed;
+  --ink-page: #141416;
+  --scroll-thumb: #d2d2cd;
+  --scroll-thumb-hover: #b6b6b0;
+  --surface-block-bg: #ffffff;
+  --surface-stage-bg: #f7f7f5;
+  --surface-inspector-bg: #ffffff;
+  --surface-divider-color: rgba(20, 20, 22, 0.07);
+  --surface-block-border: transparent;
+  --surface-stage-border: transparent;
+  --surface-inspector-border: transparent;
+  --surface-card-border: transparent;
+  --surface-track-border: transparent;
+  --surface-media-border: transparent;
+  --surface-block-shadow: none;
+  --surface-stage-shadow: none;
+  --surface-inspector-shadow: none;
+}
+
+:root:not(.dark)[data-surface='outlined'] {
+  --bg-page: #f3f3f1;
+  --surface-stage-bg: #fafaf8;
+  --surface-block-border: #e2e2dd;
+  --surface-stage-border: #e2e2dd;
+  --surface-inspector-border: #d9d9d3;
+  --surface-card-border: #e5e5e0;
+  --surface-track-border: #ddddda;
+  --surface-media-border: rgba(20, 20, 22, 0.09);
+  --surface-divider-color: #e8e8e3;
+  --surface-block-shadow: none;
+  --surface-stage-shadow: none;
+  --surface-inspector-shadow: none;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --bg-page: #070709;
+  --ink-page: #f5f5f7;
+  --scroll-thumb: #2b2b34;
+  --scroll-thumb-hover: #3d3d4a;
+  --surface-block-bg: #141418;
+  --surface-stage-bg: #0e0e12;
+  --surface-inspector-bg: #18181d;
+  --surface-divider-color: rgba(255, 255, 255, 0.055);
+  --surface-block-border: transparent;
+  --surface-stage-border: transparent;
+  --surface-inspector-border: transparent;
+  --surface-card-border: transparent;
+  --surface-track-border: transparent;
+  --surface-media-border: transparent;
+  --surface-block-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+  --surface-stage-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  --surface-inspector-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+}
+
+:root.dark[data-surface='outlined'] {
+  --bg-page: #08080a;
+  --surface-block-bg: #121216;
+  --surface-stage-bg: #0d0d11;
+  --surface-inspector-bg: #17171c;
+  --surface-block-border: #26262e;
+  --surface-stage-border: #222229;
+  --surface-inspector-border: #2c2c36;
+  --surface-card-border: #282831;
+  --surface-track-border: #26262e;
+  --surface-media-border: #2c2c36;
+  --surface-divider-color: #23232b;
+  --surface-block-shadow: none;
+  --surface-stage-shadow: none;
+  --surface-inspector-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
+}
+
+/* --------------------------------------------------------------------------
+ * Responsive Design Tokens (Mobile-First, Single Design Language)
+ * -------------------------------------------------------------------------- */
+:root {
+  --touch-target-min: 44px;
+  --touch-target-sm: 36px;
+  --space-page-x: clamp(10px, 2.2vw, 18px);
+  --space-page-y: clamp(10px, 2vw, 16px);
+  --space-panel-pad: clamp(12px, 2.4vw, 20px);
+  --mobile-nav-height: 64px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --container-max: 1640px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow-x: hidden;
+  font-family: var(--font-body);
+  letter-spacing: -0.005em;
+  background-color: var(--bg-page);
+  color: var(--ink-page);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Strictly isolated backdrop — zero heavy radial blur/paint overhead */
+.studio-backdrop {
+  background-color: var(--bg-page);
+}
+
+@layer components {
+  .surface-block {
+    background-color: var(--surface-block-bg);
+    border: 1px solid var(--surface-block-border);
+    box-shadow: var(--surface-block-shadow);
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .surface-topbar {
+    background-color: var(--surface-block-bg);
+    border: 1px solid var(--surface-block-border);
+    box-shadow: var(--surface-block-shadow);
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .surface-stage {
+    background-color: var(--surface-stage-bg);
+    border: 1px solid var(--surface-stage-border);
+    box-shadow: var(--surface-stage-shadow);
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .surface-inspector {
+    background-color: var(--surface-inspector-bg);
+    border: 1px solid var(--surface-inspector-border);
+    box-shadow: var(--surface-inspector-shadow);
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .surface-card {
+    border: 1px solid var(--surface-card-border);
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .surface-track {
+    border: 1px solid var(--surface-track-border);
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .surface-media {
+    border: 1px solid var(--surface-media-border);
+    transition: border-color 140ms ease;
+  }
+
+  .surface-divider-b {
+    border-bottom: 1px solid var(--surface-divider-color);
+  }
+
+  .surface-divider-t {
+    border-top: 1px solid var(--surface-divider-color);
+  }
+
+  .surface-divide-y > :not(:first-child) {
+    border-top: 1px solid var(--surface-divider-color);
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Silky Matte Tactile Buttons (Calm, Understated & Razor-Sharp)
+ * - Surface: smooth, near-flat matte finish with a barely-there top-down
+ *   nuance and gentle inward press response (zero harsh bevels or glare)
+ * - Text & Icons: pure, grit-free high-contrast ink and clean single-tone icons
+ * - Outer floating layout cards stay completely flat in Light Mode.
+ * -------------------------------------------------------------------------- */
+@layer components {
+  .btn-tactile,
+  .btn-tactile-pastel,
+  .btn-tactile-pink,
+  .btn-tactile-dark,
+  .btn-tactile-soft {
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* ---- Pure, Crisp, Grit-Free Ink & Single-Tone Icons ---- */
+  .btn-tactile,
+  .btn-tactile-pastel,
+  .btn-tactile > span:not(.sq-chip):not(.sq-round):not(.font-tabular),
+  .btn-tactile-pastel > span:not(.sq-chip):not(.sq-round):not(.font-tabular),
+  .btn-tactile-ink-yellow,
+  .btn-tactile svg,
+  .btn-tactile-pastel svg {
+    color: #141410;
+  }
+
+  .btn-tactile-pink,
+  .btn-tactile-pink > span:not(.sq-chip):not(.sq-round):not(.font-tabular),
+  .btn-tactile-ink-pink,
+  .btn-tactile-pink svg {
+    color: #160c15;
+  }
+
+  :root:not(.dark) .btn-tactile-dark,
+  :root:not(.dark) .btn-tactile-dark > span:not(.sq-chip):not(.sq-round):not(.font-tabular),
+  :root:not(.dark) .btn-tactile-ink-dark,
+  :root:not(.dark) .btn-tactile-dark svg {
+    color: #ffffff;
+  }
+
+  :root.dark .btn-tactile-dark,
+  :root.dark .btn-tactile-dark > span:not(.sq-chip):not(.sq-round):not(.font-tabular),
+  :root.dark .btn-tactile-ink-dark,
+  :root.dark .btn-tactile-dark svg {
+    color: #121216;
+  }
+
+  :root:not(.dark) .btn-tactile-soft,
+  :root:not(.dark) .btn-tactile-soft > span:not(.sq-chip):not(.sq-round):not(.font-tabular),
+  :root:not(.dark) .btn-tactile-ink-soft,
+  :root:not(.dark) .btn-tactile-soft svg {
+    color: #161618;
+  }
+
+  :root.dark .btn-tactile-soft,
+  :root.dark .btn-tactile-soft > span:not(.sq-chip):not(.sq-round):not(.font-tabular),
+  :root.dark .btn-tactile-ink-soft,
+  :root.dark .btn-tactile-soft svg {
+    color: #f2f2f6;
+  }
+
+  /* ---- Silky Matte Surface & Whisper-Soft Top-Down Nuance (Light Mode) ---- */
+  :root:not(.dark) .btn-tactile,
+  :root:not(.dark) .btn-tactile-pastel,
+  :root:not(.dark) .btn-tactile-pink {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      0 1px 2px rgba(20, 20, 22, 0.045);
+  }
+
+  :root:not(.dark) .btn-tactile:active:not(:disabled),
+  :root:not(.dark) .btn-tactile-pastel:active:not(:disabled),
+  :root:not(.dark) .btn-tactile-pink:active:not(:disabled),
+  :root:not(.dark) .btn-tactile-pastel.btn-tactile-pressed,
+  :root:not(.dark) .btn-tactile-pink.btn-tactile-pressed,
+  :root:not(.dark) .btn-tactile-pressed {
+    box-shadow: inset 0 1.5px 3px rgba(20, 20, 22, 0.11);
+    transform: translateY(0.5px) scale(0.985);
+  }
+
+  :root:not(.dark) .btn-tactile-dark {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.09),
+      0 1px 2px rgba(20, 20, 22, 0.09);
+  }
+  :root:not(.dark) .btn-tactile-dark:active:not(:disabled),
+  :root:not(.dark) .btn-tactile-dark.btn-tactile-pressed {
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.34);
+    transform: translateY(0.5px) scale(0.985);
+  }
+
+  :root:not(.dark) .btn-tactile-soft {
+    box-shadow:
+      inset 0 0 0 1px rgba(20, 20, 22, 0.065),
+      0 1px 1.5px rgba(20, 20, 22, 0.03);
+  }
+  :root:not(.dark) .btn-tactile-soft:active:not(:disabled),
+  :root:not(.dark) .btn-tactile-soft.btn-tactile-pressed {
+    box-shadow:
+      inset 0 1.5px 3px rgba(20, 20, 22, 0.09),
+      inset 0 0 0 1px rgba(20, 20, 22, 0.07);
+    transform: translateY(0.5px) scale(0.985);
+  }
+
+  /* ---- Silky Matte Surface & Whisper-Soft Top-Down Nuance (Dark Mode) ---- */
+  :root.dark .btn-tactile,
+  :root.dark .btn-tactile-pastel,
+  :root.dark .btn-tactile-pink {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+  :root.dark .btn-tactile:active:not(:disabled),
+  :root.dark .btn-tactile-pastel:active:not(:disabled),
+  :root.dark .btn-tactile-pink:active:not(:disabled),
+  :root.dark .btn-tactile-pastel.btn-tactile-pressed,
+  :root.dark .btn-tactile-pink.btn-tactile-pressed,
+  :root.dark .btn-tactile-pressed {
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.24);
+    transform: translateY(0.5px) scale(0.985);
+  }
+
+  :root.dark .btn-tactile-dark {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      0 1px 2px rgba(0, 0, 0, 0.16);
+  }
+  :root.dark .btn-tactile-dark:active:not(:disabled),
+  :root.dark .btn-tactile-dark.btn-tactile-pressed {
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.18);
+    transform: translateY(0.5px) scale(0.985);
+  }
+
+  :root.dark .btn-tactile-soft {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.045),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+  :root.dark .btn-tactile-soft:active:not(:disabled),
+  :root.dark .btn-tactile-soft.btn-tactile-pressed {
+    box-shadow:
+      inset 0 1.5px 3px rgba(0, 0, 0, 0.3),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    transform: translateY(0.5px) scale(0.985);
+  }
+
+  .btn-tactile:disabled,
+  .btn-tactile-pastel:disabled,
+  .btn-tactile-pink:disabled,
+  .btn-tactile-dark:disabled,
+  .btn-tactile-soft:disabled {
+    background-image: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * iOS-style Concentric Continuous Corners (Squircles / Superellipses)
+ * Rule: inner_radius = max(outer_radius - padding, min_radius)
+ *
+ * Key nested families:
+ *  - Top Bar (28px sq / 18px) -> 9px pad -> Track (19px sq / 12px) -> 3px pad -> Tab (16px sq / 9px)
+ *  - Block (30px sq / 20px) -> 12px pad -> Row / Thumb (18px sq / 10px)
+ *  - Block (30px sq / 20px) -> 20px pad -> Inner Card (16px sq / 11px)
+ *  - Inspector (34px sq / 22px) -> 16px pad -> Inner Card / Composer (18px sq / 11px)
+ *  - Composer (18px sq / 11px) -> 10px pad -> Inner Button (11px sq / 7px)
+ * -------------------------------------------------------------------------- */
+.sq-inspector {
+  border-radius: 22px;
+}
+.sq-block {
+  border-radius: 20px;
+}
+.sq-topbar {
+  border-radius: 18px;
+}
+.sq-media {
+  border-radius: 14px;
+}
+.sq-composer {
+  border-radius: 12px;
+}
+.sq-card {
+  border-radius: 12px;
+}
+.sq-track {
+  border-radius: 12px;
+}
+.sq-row {
+  border-radius: 10px;
+}
+.sq-bubble {
+  border-radius: 11px;
+}
+.sq-control {
+  border-radius: 10px;
+}
+.sq-btn {
+  border-radius: 10px;
+}
+.sq-tab {
+  border-radius: 9px;
+}
+.sq-btn-sm {
+  border-radius: 8px;
+}
+.sq-icon-btn {
+  border-radius: 9px;
+}
+.sq-swatch {
+  border-radius: 9px;
+}
+.sq-clip {
+  border-radius: 7px;
+}
+.sq-chip {
+  border-radius: 6px;
+}
+.sq-mini {
+  border-radius: 5px;
+}
+.sq-pill {
+  border-radius: 10px;
+}
+/* Concentric helpers for explicit inner-vs-outer pairing */
+.sq-in-block-sm {
+  border-radius: 12px;
+}
+.sq-in-block-md {
+  border-radius: 10px;
+}
+.sq-in-block-lg {
+  border-radius: 11px;
+}
+.sq-in-inspector {
+  border-radius: 11px;
+}
+.sq-in-card-sm {
+  border-radius: 7px;
+}
+.sq-in-composer {
+  border-radius: 8px;
+}
+.sq-round {
+  border-radius: 9999px;
+  corner-shape: round;
+}
+
+@supports (corner-shape: squircle) {
+  .sq-inspector {
+    corner-shape: squircle;
+    border-radius: 34px;
+  }
+  .sq-block {
+    corner-shape: squircle;
+    border-radius: 30px;
+  }
+  .sq-topbar {
+    corner-shape: squircle;
+    border-radius: 28px;
+  }
+  .sq-media {
+    corner-shape: squircle;
+    border-radius: 22px;
+  }
+  .sq-composer {
+    corner-shape: squircle;
+    border-radius: 18px;
+  }
+  .sq-card {
+    corner-shape: squircle;
+    border-radius: 18px;
+  }
+  .sq-track {
+    corner-shape: squircle;
+    border-radius: 19px;
+  }
+  .sq-row {
+    corner-shape: squircle;
+    border-radius: 18px;
+  }
+  .sq-bubble {
+    corner-shape: squircle;
+    border-radius: 18px;
+  }
+  .sq-control {
+    corner-shape: squircle;
+    border-radius: 16px;
+  }
+  .sq-btn {
+    corner-shape: squircle;
+    border-radius: 16px;
+  }
+  .sq-tab {
+    corner-shape: squircle;
+    border-radius: 16px;
+  }
+  .sq-btn-sm {
+    corner-shape: squircle;
+    border-radius: 13px;
+  }
+  .sq-icon-btn {
+    corner-shape: squircle;
+    border-radius: 15px;
+  }
+  .sq-swatch {
+    corner-shape: squircle;
+    border-radius: 14px;
+  }
+  .sq-clip {
+    corner-shape: squircle;
+    border-radius: 12px;
+  }
+  .sq-chip {
+    corner-shape: squircle;
+    border-radius: 10px;
+  }
+  .sq-mini {
+    corner-shape: squircle;
+    border-radius: 8px;
+  }
+  .sq-pill {
+    corner-shape: squircle;
+    border-radius: 16px;
+  }
+  .sq-in-block-sm {
+    corner-shape: squircle;
+    border-radius: 22px;
+  }
+  .sq-in-block-md {
+    corner-shape: squircle;
+    border-radius: 18px;
+  }
+  .sq-in-block-lg {
+    corner-shape: squircle;
+    border-radius: 16px;
+  }
+  .sq-in-inspector {
+    corner-shape: squircle;
+    border-radius: 18px;
+  }
+  .sq-in-card-sm {
+    corner-shape: squircle;
+    border-radius: 11px;
+  }
+  .sq-in-composer {
+    corner-shape: squircle;
+    border-radius: 11px;
+  }
+  .sq-round {
+    corner-shape: round;
+    border-radius: 9999px;
+  }
+}
+
+.sq-demo-round {
+  border-radius: 22px;
+  corner-shape: round;
+}
+.sq-demo-squircle {
+  border-radius: 22px;
+}
+@supports (corner-shape: squircle) {
+  .sq-demo-squircle {
+    corner-shape: squircle;
+    border-radius: 34px;
+  }
+}
+
+/* Adaptive custom scrollbars */
+.scroll-adaptive {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+.scroll-adaptive::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-adaptive::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-adaptive::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+  border-radius: 9999px;
+}
+.scroll-adaptive::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover);
+}
+
+/* Clean horizontal rail scrolling on touch devices */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.safe-pb-nav {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media (pointer: coarse) {
+  .touch-target {
+    min-height: var(--touch-target-min);
+    min-width: var(--touch-target-min);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .ds-anim-grad,
+  .ds-anim-pulse {
+    animation: none !important;
+    background-position: 50% 50% !important;
+  }
+}
+
+@keyframes ds-gradient-pan {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes ds-anim-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+.ds-anim-pulse {
+  animation: ds-anim-pulse 2.2s ease-in-out infinite;
+}
+
+.photo-checker-bg {
+  background-color: #efeff0;
+  background-image:
+    linear-gradient(45deg, rgba(20, 20, 22, 0.06) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(20, 20, 22, 0.06) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(20, 20, 22, 0.06) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(20, 20, 22, 0.06) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+:root.dark .photo-checker-bg {
+  background-color: #16161b;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%);
+}

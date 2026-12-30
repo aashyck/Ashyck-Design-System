@@ -1,0 +1,6 @@
+{
+  "name": "Studio Pastel — AI Video Editor & Design System",
+  "description": "A hybrid dark studio and crisp white inspector AI video editor prototype featuring a complete interactive soft pastel design system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

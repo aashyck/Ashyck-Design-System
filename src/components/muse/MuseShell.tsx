@@ -1,0 +1,528 @@
+import React from 'react';
+import {
+  ChecklistMinimalisticIcon as ChecklistLinear,
+  ClapperboardPlayIcon as ClapperboardLinear,
+  CommandIcon,
+  PaletteRoundIcon as PaletteLinear,
+  PlayCircleIcon as PlayCircleLinear,
+  QuestionCircleIcon,
+  StarsMinimalisticIcon as StarsLinear,
+  UndoLeftIcon,
+  UndoRightIcon,
+  VideoLibraryIcon as LibraryLinear,
+  Widget5Icon as Widget5Linear,
+} from '@solar-icons/react/linear';
+import {
+  ClapperboardPlayIcon as ClapperboardBold,
+  MoonStarsIcon,
+  PlayCircleIcon as PlayCircleBold,
+  Sun2Icon,
+  VideoLibraryIcon as LibraryBold,
+  Widget5Icon as Widget5Bold,
+} from '@solar-icons/react/bold';
+import { ArrowLeftIcon, MagnifierIcon } from '@solar-icons/react/outline';
+import type { ThemeMode } from '../../data/studioData';
+import { NotificationCenter, type NotificationItem } from '../ds/Overlays';
+import type { MusePrimarySection } from './MuseContextualSheets';
+import type { MediaTab } from './MuseMediaWorkspace';
+import type { LibraryTab } from './MuseLibraryWorkspace';
+import type { EditorTab } from './MuseEditorWorkspace';
+
+export type SystemViewMode = 'none' | 'components' | 'system';
+
+const PRIMARY_ITEMS: {
+  id: MusePrimarySection;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: string | number }>;
+  activeIcon: React.ComponentType<{ className?: string; strokeWidth?: string | number }>;
+}[] = [
+  { id: 'media', label: 'Media', icon: PlayCircleLinear, activeIcon: PlayCircleBold },
+  { id: 'library', label: 'Library', icon: LibraryLinear, activeIcon: LibraryBold },
+  { id: 'editor', label: 'Editor', icon: ClapperboardLinear, activeIcon: ClapperboardBold },
+];
+
+const MEDIA_TABS: { id: MediaTab; label: string }[] = [
+  { id: 'download', label: 'Download' },
+  { id: 'collection', label: 'Collection' },
+  { id: 'player', label: 'Player' },
+];
+
+const LIBRARY_TABS: { id: LibraryTab; label: string }[] = [
+  { id: 'inspiration', label: 'Inspiration' },
+  { id: 'assets', label: 'Assets' },
+  { id: 'brand', label: 'Brand' },
+];
+
+const EDITOR_TABS: { id: EditorTab; label: string }[] = [
+  { id: 'analyze', label: 'Analyze' },
+  { id: 'plan', label: 'Plan' },
+  { id: 'timeline', label: 'Timeline' },
+  { id: 'export', label: 'Export' },
+];
+
+export function MuseShell({
+  primary,
+  mediaTab,
+  libraryTab,
+  editorTab,
+  systemView,
+  theme,
+  projectTitle,
+  taskCount,
+  canUndo = false,
+  canRedo = false,
+  notifications = [],
+  onUndo,
+  onRedo,
+  onOpenSearch,
+  onOpenCommandPalette,
+  onOpenShortcuts,
+  onMarkAllNotificationsRead,
+  onClearNotifications,
+  onSelectNotification,
+  alertBanner,
+  onPrimaryChange,
+  onMediaTabChange,
+  onLibraryTabChange,
+  onEditorTabChange,
+  onSystemViewChange,
+  onToggleTheme,
+  onOpenTasks,
+  onOpenAi,
+  children,
+}: {
+  primary: MusePrimarySection;
+  mediaTab: MediaTab;
+  libraryTab: LibraryTab;
+  editorTab: EditorTab;
+  systemView: SystemViewMode;
+  theme: ThemeMode;
+  projectTitle: string;
+  taskCount: number;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  notifications?: NotificationItem[];
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onOpenSearch?: () => void;
+  onOpenCommandPalette?: () => void;
+  onOpenShortcuts?: () => void;
+  onMarkAllNotificationsRead?: () => void;
+  onClearNotifications?: () => void;
+  onSelectNotification?: (item: NotificationItem) => void;
+  alertBanner?: React.ReactNode;
+  onPrimaryChange: (next: MusePrimarySection) => void;
+  onMediaTabChange: (tab: MediaTab) => void;
+  onLibraryTabChange: (tab: LibraryTab) => void;
+  onEditorTabChange: (tab: EditorTab) => void;
+  onSystemViewChange: (view: SystemViewMode) => void;
+  onToggleTheme: () => void;
+  onOpenTasks: () => void;
+  onOpenAi: () => void;
+  children: React.ReactNode;
+}) {
+  const inSystem = systemView !== 'none';
+
+  const secondaryTabs = inSystem
+    ? [
+        { id: 'components', label: 'Components', active: systemView === 'components', onClick: () => onSystemViewChange('components') },
+        { id: 'system', label: 'System', active: systemView === 'system', onClick: () => onSystemViewChange('system') },
+      ]
+    : primary === 'media'
+      ? MEDIA_TABS.map((t) => ({ id: t.id, label: t.label, active: mediaTab === t.id, onClick: () => onMediaTabChange(t.id) }))
+      : primary === 'library'
+        ? LIBRARY_TABS.map((t) => ({ id: t.id, label: t.label, active: libraryTab === t.id, onClick: () => onLibraryTabChange(t.id) }))
+        : EDITOR_TABS.map((t) => ({ id: t.id, label: t.label, active: editorTab === t.id, onClick: () => onEditorTabChange(t.id) }));
+
+  const title = inSystem
+    ? systemView === 'components'
+      ? 'Component Library'
+      : 'Design System'
+    : primary === 'media'
+      ? 'Media'
+      : primary === 'library'
+        ? 'Library'
+        : 'Editor';
+
+  const subtitle = inSystem
+    ? 'Muse Space shared UI kit & tokens'
+    : primary === 'media'
+      ? 'Download, organize & preview source media'
+      : primary === 'library'
+        ? 'Inspiration, creative assets & brand hub'
+        : projectTitle;
+
+  return (
+    <div className="min-h-dvh w-full studio-backdrop p-2 sm:py-3.5 sm:pr-3.5 sm:pl-2 pb-[calc(var(--mobile-nav-height)+var(--safe-bottom)+12px)] sm:pb-3.5 flex items-stretch justify-center overflow-x-hidden">
+      <div className="w-full max-w-[1640px] min-h-[calc(100dvh-var(--mobile-nav-height)-var(--safe-bottom)-20px)] sm:min-h-[calc(100dvh-28px)] lg:h-[calc(100dvh-28px)] flex gap-2.5 sm:gap-3 lg:overflow-hidden">
+        {/* Desktop & Tablet Compact Rail — strictly 3 Primary Sections */}
+        <aside
+          aria-label="Primary sidebar"
+          className="hidden sm:flex w-[76px] shrink-0 flex-col items-center pt-1.5 pb-2.5"
+        >
+          {/* Decorative window dots preserving Studio Pastel aesthetic */}
+          <div className="flex items-center justify-center gap-1.5 mb-2.5 shrink-0" aria-hidden="true">
+            <span className="h-2.5 w-2.5 sq-round bg-[#FF5F56]" />
+            <span className="h-2.5 w-2.5 sq-round bg-[#FFBD2E]" />
+            <span className="h-2.5 w-2.5 sq-round bg-[#27C93F]" />
+          </div>
+
+          {/* Muse Space mark */}
+          <button
+            type="button"
+            onClick={() => {
+              onSystemViewChange('none');
+              onPrimaryChange('media');
+            }}
+            aria-label="Muse Space Home"
+            title="Muse Space"
+            className="mb-3 inline-flex items-center justify-center p-1.5 sq-control hover:bg-black/[0.05] dark:hover:bg-white/[0.07] active:scale-95 transition shrink-0 cursor-pointer"
+          >
+            <span className="h-[19px] w-[19px] sq-mini bg-[#F7ACEB] dark:bg-[#F7C6EE] ring-1 ring-black/[0.08] -rotate-6 block" />
+            <span className="h-[19px] w-[19px] sq-mini bg-[#E6F15D] dark:bg-[#EDF485] ring-1 ring-black/[0.08] -ml-1.5 rotate-6 block" />
+          </button>
+
+          <nav className="flex flex-col items-center gap-2 w-full px-1" aria-label="Muse Space primary navigation">
+            {PRIMARY_ITEMS.map((item) => {
+              const active = !inSystem && primary === item.id;
+              const Icon = active ? item.activeIcon : item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onSystemViewChange('none');
+                    onPrimaryChange(item.id);
+                  }}
+                  aria-current={active ? 'page' : undefined}
+                  className="group flex flex-col items-center gap-0.5 w-full cursor-pointer active:scale-95 transition-transform"
+                >
+                  <span
+                    className={`inline-flex h-10 w-10 items-center justify-center sq-control transition-colors ${
+                      active
+                        ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] btn-tactile-pink'
+                        : 'text-[#60605E] dark:text-[#9C9CA8] group-hover:bg-black/[0.055] dark:group-hover:bg-white/[0.08] group-hover:text-[#141416] dark:group-hover:text-[#F5F5F7]'
+                    }`}
+                  >
+                    <Icon className="h-[20px] w-[20px]" strokeWidth={1.7} />
+                  </span>
+                  <span
+                    className={`text-[10.5px] leading-tight ${
+                      active
+                        ? 'font-semibold text-[#141416] dark:text-[#F5F5F7]'
+                        : 'text-[#646460] dark:text-[#9898A3]'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Subtle utility controls (NOT primary navigation items) */}
+          <div className="mt-auto pt-4 flex flex-col items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onSystemViewChange(systemView === 'components' ? 'none' : 'components')}
+              title="UI Kit & Component Library"
+              aria-label="Open Component Library"
+              aria-current={systemView === 'components' ? 'page' : undefined}
+              className={`inline-flex h-9 w-9 items-center justify-center sq-control cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141416]/30 dark:focus-visible:ring-[#F7C6EE]/60 ${
+                systemView === 'components'
+                  ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] btn-tactile-pink'
+                  : 'text-[#62605C] dark:text-[#9C9CA8] hover:bg-black/[0.055] dark:hover:bg-white/[0.08]'
+              }`}
+            >
+              {systemView === 'components' ? <Widget5Bold className="h-[18px] w-[18px]" /> : <Widget5Linear className="h-[18px] w-[18px]" strokeWidth={1.7} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSystemViewChange(systemView === 'system' ? 'none' : 'system')}
+              title="Design Tokens"
+              aria-label="Open Design Tokens"
+              aria-current={systemView === 'system' ? 'page' : undefined}
+              className={`inline-flex h-9 w-9 items-center justify-center sq-control cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141416]/30 dark:focus-visible:ring-[#F7C6EE]/60 ${
+                systemView === 'system'
+                  ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] btn-tactile-pink'
+                  : 'text-[#62605C] dark:text-[#9C9CA8] hover:bg-black/[0.055] dark:hover:bg-white/[0.08]'
+              }`}
+            >
+              <PaletteLinear className="h-[18px] w-[18px]" strokeWidth={1.7} />
+            </button>
+
+            <span className="h-px w-6 bg-black/10 dark:bg-white/10 my-0.5" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Light Mode' : 'Dark Studio'}
+              className="inline-flex h-9 w-9 items-center justify-center sq-control text-[#62605C] dark:text-[#9C9CA8] hover:bg-black/[0.055] dark:hover:bg-white/[0.08] cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun2Icon className="h-[18px] w-[18px] text-[#EDF485]" />
+              ) : (
+                <MoonStarsIcon className="h-[18px] w-[18px] text-[#161618]" />
+              )}
+            </button>
+          </div>
+        </aside>
+
+        {/* Right Column: Top Bar + Workspace */}
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 sm:gap-3 lg:overflow-hidden">
+          <header className="h-[56px] sm:h-[60px] shrink-0 sq-topbar surface-topbar px-2.5 sm:px-3.5 flex items-center justify-between gap-2 sm:gap-3">
+            {/* Left: Contextual Title (+ Back from UI Kit) */}
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {inSystem && (
+                <button
+                  type="button"
+                  onClick={() => onSystemViewChange('none')}
+                  aria-label="Back to Muse Space"
+                  className="inline-flex h-9 w-9 items-center justify-center sq-control text-[#161618] dark:text-[#F5F5F7] hover:bg-[#EBEBE8] dark:hover:bg-[#22222A] shrink-0 cursor-pointer"
+                >
+                  <ArrowLeftIcon className="h-[18px] w-[18px]" />
+                </button>
+              )}
+              <div className="min-w-0 leading-tight">
+                <h1 className="font-display text-[14px] sm:text-[15px] font-semibold tracking-[-0.015em] text-[#161618] dark:text-[#F5F5F7] truncate">
+                  {title}
+                </h1>
+                <div className="text-[11px] text-[#62605C] dark:text-[#9898A3] truncate max-w-[180px] sm:max-w-[240px]">
+                  {subtitle}
+                </div>
+              </div>
+            </div>
+
+            {/* Center: Secondary Navigation (Desktop >= 1024px) */}
+            <nav
+              aria-label="Secondary navigation"
+              className="hidden lg:flex items-center h-[42px] gap-1 sq-track surface-track bg-[#ECECE8] dark:bg-[#09090C] p-[3px] shrink-0"
+            >
+              {secondaryTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={tab.onClick}
+                  aria-current={tab.active ? 'page' : undefined}
+                  className={`h-full inline-flex items-center justify-center sq-tab px-3.5 xl:px-5 text-[12.5px] xl:text-[13px] leading-none whitespace-nowrap shrink-0 cursor-pointer ${
+                    tab.active
+                      ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] font-bold btn-tactile-pink'
+                      : 'text-[#5A5A57] dark:text-[#D8D8E0] font-medium hover:bg-black/[0.045] dark:hover:bg-white/[0.08] hover:text-[#141416] dark:hover:text-white transition-colors'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </nav>
+
+            {/* Right: Search, Command, Undo/Redo, Notifications, Shortcuts, Tasks & Contextual AI */}
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              {onOpenSearch && (
+                <button
+                  type="button"
+                  onClick={onOpenSearch}
+                  aria-label="Global search (/)"
+                  title="Global Search (/)"
+                  className="inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center sq-control text-[#62605C] dark:text-[#9C9CA8] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+                >
+                  <MagnifierIcon className="h-[17px] w-[17px]" />
+                </button>
+              )}
+
+              {onOpenCommandPalette && (
+                <button
+                  type="button"
+                  onClick={onOpenCommandPalette}
+                  aria-label="Command palette (Cmd/Ctrl+K)"
+                  title="Command Palette (Cmd/Ctrl+K)"
+                  className="hidden sm:inline-flex items-center gap-1 h-9 px-2.5 sq-btn-sm btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#141416] dark:text-[#F5F5F7] text-[11.5px] font-semibold cursor-pointer"
+                >
+                  <CommandIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  <span className="hidden xl:inline text-[10.5px] opacity-70">⌘K</span>
+                </button>
+              )}
+
+              {(onUndo || onRedo) && (
+                <div className="hidden lg:inline-flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={onUndo}
+                    disabled={!canUndo}
+                    aria-label="Undo (Cmd/Ctrl+Z)"
+                    title="Undo (Cmd/Ctrl+Z)"
+                    className="inline-flex h-9 w-9 items-center justify-center sq-control text-[#62605C] dark:text-[#9C9CA8] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+                  >
+                    <UndoLeftIcon className="h-[17px] w-[17px]" strokeWidth={1.8} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onRedo}
+                    disabled={!canRedo}
+                    aria-label="Redo (Cmd/Ctrl+Shift+Z)"
+                    title="Redo (Cmd/Ctrl+Shift+Z)"
+                    className="inline-flex h-9 w-9 items-center justify-center sq-control text-[#62605C] dark:text-[#9C9CA8] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+                  >
+                    <UndoRightIcon className="h-[17px] w-[17px]" strokeWidth={1.8} />
+                  </button>
+                </div>
+              )}
+
+              {onMarkAllNotificationsRead && (
+                <NotificationCenter
+                  items={notifications}
+                  onMarkAllRead={onMarkAllNotificationsRead}
+                  onClearAll={onClearNotifications}
+                  onSelect={onSelectNotification}
+                />
+              )}
+
+              {onOpenShortcuts && (
+                <button
+                  type="button"
+                  onClick={onOpenShortcuts}
+                  aria-label="Keyboard shortcuts (?)"
+                  title="Keyboard Shortcuts (?)"
+                  className="hidden xl:inline-flex h-9 w-9 items-center justify-center sq-control text-[#62605C] dark:text-[#9C9CA8] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+                >
+                  <QuestionCircleIcon className="h-[17px] w-[17px]" strokeWidth={1.8} />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="sm:hidden inline-flex h-10 w-10 items-center justify-center sq-control text-[#62605C] dark:text-[#9C9CA8] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+              >
+                {theme === 'dark' ? (
+                  <Sun2Icon className="h-[18px] w-[18px] text-[#EDF485]" />
+                ) : (
+                  <MoonStarsIcon className="h-[18px] w-[18px] text-[#161618]" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenTasks}
+                aria-label="Open workspace tasks"
+                className="hidden sm:inline-flex items-center gap-1.5 sq-btn-sm min-h-[36px] px-3 text-[12px] font-semibold btn-tactile-soft bg-[#F2F2EF] dark:bg-[#1C1C23] text-[#141416] dark:text-[#F5F5F7] cursor-pointer whitespace-nowrap"
+              >
+                <ChecklistLinear className="h-4 w-4" strokeWidth={1.8} />
+                <span>Tasks</span>
+                {taskCount > 0 && (
+                  <span className="inline-flex min-w-[17px] h-[17px] items-center justify-center sq-chip bg-[#F9B4ED] dark:bg-[#F7C6EE] px-1 text-[10px] font-bold text-[#141416] font-tabular">
+                    {taskCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenAi}
+                aria-label="Open contextual AI"
+                className="hidden sm:inline-flex items-center gap-1.5 sq-btn bg-[#EAF468] hover:bg-[#E0EB52] dark:bg-[#EDF485] dark:hover:bg-[#E3EC6B] min-h-[36px] px-3.5 text-[12.5px] font-bold text-[#141410] btn-tactile-pastel cursor-pointer whitespace-nowrap"
+              >
+                <StarsLinear className="h-4 w-4" strokeWidth={1.9} />
+                <span>AI</span>
+              </button>
+            </div>
+          </header>
+
+          {/* Mobile & Tablet Horizontally Scrollable Secondary Tabs */}
+          <div className="flex lg:hidden items-center h-[44px] gap-1 overflow-x-auto no-scrollbar sq-track surface-track bg-[#ECECE8] dark:bg-[#141418] p-[3px] shrink-0">
+            {secondaryTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={tab.onClick}
+                aria-current={tab.active ? 'page' : undefined}
+                className={`h-full flex-1 inline-flex items-center justify-center sq-tab px-3.5 min-w-[84px] text-[12.5px] leading-none whitespace-nowrap shrink-0 cursor-pointer ${
+                  tab.active
+                    ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] font-bold btn-tactile-pink'
+                    : 'text-[#5A5A57] dark:text-[#D8D8E0] font-medium'
+                }`}
+              >
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {alertBanner}
+
+          <main className="flex-1 min-w-0 min-h-0 flex flex-col lg:overflow-hidden">
+            {children}
+          </main>
+        </div>
+      </div>
+
+      {/* Mobile Bottom Primary Navigation (3 Primary Sections + Tasks + AI sheets) */}
+      <nav
+        aria-label="Mobile primary navigation"
+        className="sm:hidden fixed inset-x-0 bottom-0 z-40 surface-topbar bg-white/95 dark:bg-[#121216]/95 backdrop-blur-md border-t border-black/[0.07] dark:border-white/[0.08] px-1.5 pt-1.5 safe-pb-nav"
+      >
+        <div className="grid grid-cols-5 items-center gap-0.5 max-w-[520px] mx-auto">
+          {PRIMARY_ITEMS.map((item) => {
+            const active = !inSystem && primary === item.id;
+            const Icon = active ? item.activeIcon : item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSystemViewChange('none');
+                  onPrimaryChange(item.id);
+                }}
+                aria-current={active ? 'page' : undefined}
+                className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] sq-control cursor-pointer active:scale-95 transition-transform"
+              >
+                <span
+                  className={`inline-flex h-8 w-10 items-center justify-center sq-control transition-colors ${
+                    active
+                      ? 'bg-[#F9B4ED] dark:bg-[#F7C6EE] text-[#160C15] btn-tactile-pink'
+                      : 'text-[#60605E] dark:text-[#9C9CA8]'
+                  }`}
+                >
+                  <Icon className="h-[19px] w-[19px]" strokeWidth={1.7} />
+                </span>
+                <span className={`text-[10px] leading-none ${active ? 'font-semibold text-[#141416] dark:text-[#F5F5F7]' : 'text-[#646460] dark:text-[#9898A3]'}`}>
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={onOpenTasks}
+            aria-label="Open workspace tasks"
+            className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] sq-control cursor-pointer active:scale-95 transition-transform"
+          >
+            <span className="relative inline-flex h-8 w-10 items-center justify-center sq-control text-[#60605E] dark:text-[#9C9CA8]">
+              <ChecklistLinear className="h-[19px] w-[19px]" strokeWidth={1.7} />
+              {taskCount > 0 && (
+                <span className="absolute -top-0.5 right-0 inline-flex min-w-[15px] h-[15px] items-center justify-center sq-chip bg-[#F9B4ED] px-1 text-[9px] font-bold text-[#141416] font-tabular">
+                  {taskCount}
+                </span>
+              )}
+            </span>
+            <span className="text-[10px] leading-none text-[#646460] dark:text-[#9898A3]">Tasks</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAi}
+            aria-label="Open contextual AI"
+            className="flex flex-col items-center justify-center gap-0.5 min-h-[48px] sq-control cursor-pointer active:scale-95 transition-transform"
+          >
+            <span className="inline-flex h-8 w-10 items-center justify-center sq-control bg-[#EDF485] text-[#141410] btn-tactile-pastel">
+              <StarsLinear className="h-[19px] w-[19px]" strokeWidth={1.9} />
+            </span>
+            <span className="text-[10px] leading-none font-semibold text-[#141416] dark:text-[#F5F5F7]">AI</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  );
+}
